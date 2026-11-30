@@ -1,10 +1,92 @@
-Il faut 20H pour avoir un bon niveau dans un domaine dans lequel on ne connaissait rien. 
+# 20H-FLE
 
-20H de pratique en étant 100% focus 
+Application web d'apprentissage et de suivi de pratique du Français Langue Étrangère (FLE), fondée sur la méthode des 20 heures de pratique délibérée et focalisée.
 
-donc pour verifier cette theorie je mets en place une application web qui permet :
-De definir la compétence a developper -> d'y ajouter 20H 
-de definir un temps de travail a chaque moment 30 min 1H 2H ... et a chaque moment ou l'ont fini la periode de travail une sommme ce fait jusuq"a 
-atteindre les 20H. et après les 20H on a un message de felicitation en pop up et par mail et un badge qui dit félicitation tu es debutant dans "..." Domaine 
+## Principes du Projet
 
+- **Simplicité et Frugalité** : Dépendances réduites au strict minimum, aucun framework superflu (KISS, YAGNI).
+- **Rendu Serveur (SSR-First)** : Rendu 100% côté serveur via Express en français (`lang="fr"`), fonctionnement intégral sans JavaScript côté client.
+- **Sécurité Défensive** : Zéro secret commité, désactivation des en-têtes révélateurs (`X-Powered-By`), gestion des erreurs sans fuite d'informations techniques.
+- **Tests Automatisés Obligatoires** : 100% de la logique couverte par des tests automatisés exécutables en mémoire via Vitest et Supertest.
+- **TypeScript Strict** : Typage statique rigoureux sans `any` ni contournement.
 
+## Architecture
+
+Le socle serveur sépare explicitement la définition applicative du cycle de vie réseau :
+- `src/app.ts` : configure l'application Express, les en-têtes de sécurité, les routes (`/`, `/health`) et le gestionnaire 404. Il est exporté sans liaison de port pour permettre les tests Supertest in-memory.
+- `src/server.ts` : point d'entrée exécutable pour `npm run dev` et `npm start`. Résout le port d'écoute, démarre `app.listen()` et intercepte proprement les signaux de terminaison (`SIGINT`, `SIGTERM`).
+- `src/config/env.ts` : validation stricte et résolution des variables d'environnement (`PORT`, `NODE_ENV`).
+- `src/views/` : gabarits SSR purs générant du HTML5 sémantique sans moteur de template lourd.
+
+## Prérequis
+
+- **Node.js** : version 20 LTS ou supérieure (`node -v` >= 20.0.0)
+- **npm** : version 10 ou supérieure
+
+## Installation
+
+```bash
+# Cloner le dépôt et installer les dépendances
+npm install
+```
+
+## Configuration
+
+Les paramètres d'exécution sont configurables via les variables d'environnement. Un fichier modèle versionné sans données sensibles est fourni :
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Défaut | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3000` | Port d'écoute HTTP (entier valide entre 1 et 65535). |
+| `NODE_ENV` | `development` | Environnement d'exécution (`development`, `production`, `test`). |
+
+## Commandes d'Exploitation
+
+### Développement
+
+Lance le serveur TypeScript avec redémarrage automatique à chaque modification de code :
+
+```bash
+npm run dev
+```
+
+### Tests Automatisés
+
+Exécute l'ensemble de la suite de tests automatisés (unitaires et intégration HTTP en mémoire sans écoute TCP physique) :
+
+```bash
+npm test
+```
+
+### Contrôle du Typage TypeScript
+
+Vérifie l'absence de toute erreur de compilation ou de typage sur l'ensemble du projet :
+
+```bash
+npm run typecheck
+```
+
+### Compilation de Production
+
+Compile l'application TypeScript dans le dossier `dist/` en excluant strictement les fichiers de tests :
+
+```bash
+npm run build
+```
+
+### Démarrage en Production
+
+Exécute le serveur Node.js compilé depuis `dist/server.js` :
+
+```bash
+npm start
+```
+
+## Points d'Accès HTTP
+
+- `GET /` : Page d'accueil servie en HTML5 côté serveur avec attribut `lang="fr"` et titre « 20H-FLE ».
+- `GET /health` : Sonde de santé répondant `200 OK` avec `{ "status": "ok" }` et en-tête `Cache-Control: no-cache, no-store, must-revalidate`.
+- Gestionnaire 404 : Intercepte toute route inexistante ou méthode non gérée (ex: `POST /`, `GET /inconnu`). Répond en JSON si `Accept: application/json`, ou en HTML sécurisé par défaut sans divulgation de traces techniques.

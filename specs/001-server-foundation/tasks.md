@@ -21,9 +21,9 @@ description: "Task list for 001-server-foundation feature implementation"
 
 **Purpose**: Initialisation du projet, gestion des dépendances et outillage de compilation TypeScript
 
-- [ ] T001 Installer la dépendance de production express et les dépendances de développement @types/express, supertest, @types/supertest, tsx dans package.json
-- [ ] T002 [P] Configurer la compilation de production TypeScript excluant les tests dans tsconfig.build.json
-- [ ] T003 Configurer les scripts npm du cycle de vie (dev, build, start) dans package.json
+- [X] T001 Installer la dépendance de production express et les dépendances de développement @types/express, supertest, @types/supertest, tsx dans package.json
+- [X] T002 [P] Configurer la compilation de production TypeScript excluant les tests dans tsconfig.build.json
+- [X] T003 Configurer les scripts npm du cycle de vie (dev, build, start) dans package.json
 
 ---
 
@@ -37,12 +37,12 @@ description: "Task list for 001-server-foundation feature implementation"
 
 > **NOTE: Rédiger ce test EN PREMIER et s'assurer qu'il ÉCHOUE avant d'implémenter le code**
 
-- [ ] T004 [P] Écrire les tests unitaires de validation et résolution de PORT dans tests/config.test.ts (valeur par défaut 3000, chaînes non numériques, valeurs hors plage 1-65535, arrêt via process.exit(1))
+- [X] T004 [P] Écrire les tests unitaires de validation et résolution de PORT dans tests/config.test.ts (valeur par défaut 3000, chaînes non numériques, valeurs hors plage 1-65535, arrêt via process.exit(1))
 
 ### Implementation for Foundation
 
-- [ ] T005 Définir l'interface ServerConfig et implémenter la fonction de résolution de PORT dans src/config/env.ts avec la contrainte : « Doit être un entier strictement numérique conforme à l'expression rationnelle `/^\d+$/`, compris dans l'intervalle `[1, 65535]`. Toute valeur non entière, hors intervalle ou alphanumérique provoque une erreur fatale au démarrage (`process.exit(1)`). `3000` si non spécifié ou chaîne vide dans l'environnement. »
-- [ ] T006 [P] Initialiser l'instance applicative Express dans src/app.ts avec désactivation de l'en-tête X-Powered-By (app.disable('x-powered-by')) et export sans app.listen pour permettre les tests Supertest in-memory
+- [X] T005 Définir l'interface ServerConfig et implémenter la fonction de résolution de PORT dans src/config/env.ts avec la contrainte : « Doit être un entier strictement numérique conforme à l'expression rationnelle `/^\d+$/`, compris dans l'intervalle `[1, 65535]`. Toute valeur non entière, hors intervalle ou alphanumérique provoque une erreur fatale au démarrage (`process.exit(1)`). `3000` si non spécifié ou chaîne vide dans l'environnement. »
+- [X] T006 [P] Initialiser l'instance applicative Express dans src/app.ts avec désactivation de l'en-tête X-Powered-By (app.disable('x-powered-by')) et export sans app.listen pour permettre les tests Supertest in-memory
 
 **Checkpoint**: Fondation prête — l'implémentation des user stories peut débuter.
 
@@ -58,12 +58,12 @@ description: "Task list for 001-server-foundation feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T007 [P] [US1] Écrire les tests d'intégration HTTP pour la route GET / dans tests/app.test.ts (vérifiant le statut HTTP 200, l'en-tête Content-Type: text/html; charset=utf-8, la présence de lang="fr" sur la balise <html>, le titre « 20H-FLE » dans <title> et <h1>, et le fonctionnement sans JavaScript navigateur)
+- [X] T007 [P] [US1] Écrire les tests d'intégration HTTP pour la route GET / dans tests/app.test.ts (vérifiant le statut HTTP 200, l'en-tête Content-Type: text/html; charset=utf-8, la présence de lang="fr" sur la balise <html>, le titre « 20H-FLE » dans <title> et <h1>, et le fonctionnement sans JavaScript navigateur)
 
 ### Implementation for User Story 1
 
-- [ ] T008 [P] [US1] Créer le modèle HtmlDocumentModel avec la contrainte « Doit être obligatoirement 'fr' pour respecter la spécification FR-003 » et la fonction de rendu SSR de la page d'accueil dans src/views/home.ts (avec titre et balise h1 fixés à « 20H-FLE »)
-- [ ] T009 [US1] Enregistrer la route GET / dans src/app.ts appelant la fonction de rendu de src/views/home.ts pour retourner la page d'accueil en HTTP 200 avec Content-Type text/html; charset=utf-8
+- [X] T008 [P] [US1] Créer le modèle HtmlDocumentModel avec la contrainte « Doit être obligatoirement 'fr' pour respecter la spécification FR-003 » et la fonction de rendu SSR de la page d'accueil dans src/views/home.ts (avec titre et balise h1 fixés à « 20H-FLE »)
+- [X] T009 [US1] Enregistrer la route GET / dans src/app.ts appelant la fonction de rendu de src/views/home.ts pour retourner la page d'accueil en HTTP 200 avec Content-Type text/html; charset=utf-8
 
 **Checkpoint**: User Story 1 complètement fonctionnelle et testable de façon autonome.
 
@@ -79,11 +79,11 @@ description: "Task list for 001-server-foundation feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T010 [US2] Écrire les tests d'intégration HTTP pour la route GET /health dans tests/app.test.ts (vérifiant le statut HTTP 200, Content-Type: application/json; charset=utf-8, la charge utile {"status": "ok"}, et l'en-tête Cache-Control: no-cache, no-store, must-revalidate)
+- [X] T010 [US2] Écrire les tests d'intégration HTTP pour la route GET /health dans tests/app.test.ts (vérifiant le statut HTTP 200, Content-Type: application/json; charset=utf-8, la charge utile {"status": "ok"}, et l'en-tête Cache-Control: no-cache, no-store, must-revalidate)
 
 ### Implementation for User Story 2
 
-- [ ] T011 [US2] Définir le modèle HealthResponse et implémenter la route GET /health dans src/app.ts avec les contraintes : « Format de sérialisation : JSON (application/json; charset=utf-8). Aucun champ supplémentaire n'est exposé afin de ne divulguer aucune métrique interne non autorisée ou information de plateforme. En-têtes associés : Cache-Control: no-cache, no-store, must-revalidate. » et corps {"status": "ok"}
+- [X] T011 [US2] Définir le modèle HealthResponse et implémenter la route GET /health dans src/app.ts avec les contraintes : « Format de sérialisation : JSON (application/json; charset=utf-8). Aucun champ supplémentaire n'est exposé afin de ne divulguer aucune métrique interne non autorisée ou information de plateforme. En-têtes associés : Cache-Control: no-cache, no-store, must-revalidate. » et corps {"status": "ok"}
 
 **Checkpoint**: User Stories 1 et 2 fonctionnelles et testables indépendamment.
 
@@ -99,12 +99,12 @@ description: "Task list for 001-server-foundation feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T012 [US3] Écrire les tests d'intégration HTTP pour le gestionnaire 404 dans tests/app.test.ts (vérifiant le statut 404, la négociation HTML vs JSON via Accept: application/json, le traitement des méthodes non supportées ex: POST / ou DELETE /health, l'absence de header X-Powered-By et 0% de divulgation de traces techniques)
+- [X] T012 [US3] Écrire les tests d'intégration HTTP pour le gestionnaire 404 dans tests/app.test.ts (vérifiant le statut 404, la négociation HTML vs JSON via Accept: application/json, le traitement des méthodes non supportées ex: POST / ou DELETE /health, l'absence de header X-Powered-By et 0% de divulgation de traces techniques)
 
 ### Implementation for User Story 3
 
-- [ ] T013 [P] [US3] Définir le modèle ErrorResponse et créer la fonction de rendu SSR 404 dans src/views/not-found.ts avec HtmlDocumentModel (lang="fr", titre « Page non trouvée - 20H-FLE », <h1>Page non trouvée</h1>)
-- [ ] T014 [US3] Implémenter le middleware de capture 404 dans src/app.ts avec négociation de contenu et les contraintes : « Format de sérialisation : JSON (application/json; charset=utf-8). Contrainte de sécurité : L'objet ne DOIT JAMAIS comporter de pile d'appels (stack), chemin système, version logicielle ou identifiant interne. Valeur nominale : { "error": "Ressource non trouvée" }. » ou rendu HTML via src/views/not-found.ts
+- [X] T013 [P] [US3] Définir le modèle ErrorResponse et créer la fonction de rendu SSR 404 dans src/views/not-found.ts avec HtmlDocumentModel (lang="fr", titre « Page non trouvée - 20H-FLE », <h1>Page non trouvée</h1>)
+- [X] T014 [US3] Implémenter le middleware de capture 404 dans src/app.ts avec négociation de contenu et les contraintes : « Format de sérialisation : JSON (application/json; charset=utf-8). Contrainte de sécurité : L'objet ne DOIT JAMAIS comporter de pile d'appels (stack), chemin système, version logicielle ou identifiant interne. Valeur nominale : { "error": "Ressource non trouvée" }. » ou rendu HTML via src/views/not-found.ts
 
 **Checkpoint**: User Stories 1, 2 et 3 fonctionnelles et validées en isolation.
 
@@ -120,13 +120,13 @@ description: "Task list for 001-server-foundation feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T015 [P] [US4] Écrire les tests d'intégration et de cycle de vie du serveur dans tests/server.test.ts (démarrage du serveur HTTP sur le port résolu, vérification de l'écoute réseau, et arrêt propre du processus)
+- [X] T015 [P] [US4] Écrire les tests d'intégration et de cycle de vie du serveur dans tests/server.test.ts (démarrage du serveur HTTP sur le port résolu, vérification de l'écoute réseau, et arrêt propre du processus)
 
 ### Implementation for User Story 4
 
-- [ ] T016 [US4] Implémenter le point d'entrée exécutable du serveur dans src/server.ts (importation de l'application depuis src/app.ts, résolution du port via src/config/env.ts, app.listen, affichage de l'URL d'écoute locale sur stdout, et gestion propre des signaux SIGINT/SIGTERM)
-- [ ] T017 [P] [US4] Renseigner le fichier modèle d'environnement .env.example avec les variables supportées (PORT=3000, NODE_ENV=development) sans secret ni donnée sensible
-- [ ] T018 [P] [US4] Rédiger la documentation d'exploitation (installation, npm run dev, npm run build, npm start, npm test, npm run typecheck, architecture) dans README.md
+- [X] T016 [US4] Implémenter le point d'entrée exécutable du serveur dans src/server.ts (importation de l'application depuis src/app.ts, résolution du port via src/config/env.ts, app.listen, affichage de l'URL d'écoute locale sur stdout, et gestion propre des signaux SIGINT/SIGTERM)
+- [X] T017 [P] [US4] Renseigner le fichier modèle d'environnement .env.example avec les variables supportées (PORT=3000, NODE_ENV=development) sans secret ni donnée sensible
+- [X] T018 [P] [US4] Rédiger la documentation d'exploitation (installation, npm run dev, npm run build, npm start, npm test, npm run typecheck, architecture) dans README.md
 
 **Checkpoint**: L'ensemble des 4 user stories est opérationnel, testé et documenté.
 
@@ -136,10 +136,10 @@ description: "Task list for 001-server-foundation feature implementation"
 
 **Purpose**: Validation finale transversale, conformité stricte du typage et exécution des scénarios bout-en-bout
 
-- [ ] T019 Exécuter la vérification stricte du typage sur l'ensemble des fichiers TypeScript avec npm run typecheck dans tsconfig.json
-- [ ] T020 Exécuter l'intégralité de la suite de tests automatisés avec npm test et vérifier 100% de réussite dans tests/
-- [ ] T021 Valider la compilation de production avec npm run build et vérifier la conformité du dossier dist/ sans aucun fichier de test via tsconfig.build.json
-- [ ] T022 Exécuter et valider l'ensemble des scénarios de validation opérationnelle décrits dans specs/001-server-foundation/quickstart.md
+- [X] T019 Exécuter la vérification stricte du typage sur l'ensemble des fichiers TypeScript avec npm run typecheck dans tsconfig.json
+- [X] T020 Exécuter l'intégralité de la suite de tests automatisés avec npm test et vérifier 100% de réussite dans tests/
+- [X] T021 Valider la compilation de production avec npm run build et vérifier la conformité du dossier dist/ sans aucun fichier de test via tsconfig.build.json
+- [X] T022 Exécuter et valider l'ensemble des scénarios de validation opérationnelle décrits dans specs/001-server-foundation/quickstart.md
 
 ---
 
