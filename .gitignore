@@ -2,7 +2,10 @@ node_modules/
 dist/
 coverage/
 .env
+.env.*
+!.env.example
 *.sqlite
 *.db
+*.log
 reports/
 .specify/workflows/runs/
