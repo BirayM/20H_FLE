@@ -42,6 +42,14 @@ cp .env.example .env
 | :--- | :--- | :--- |
 | `PORT` | `3000` | Port d'écoute HTTP (entier valide entre 1 et 65535). |
 | `NODE_ENV` | `development` | Environnement d'exécution (`development`, `production`, `test`). |
+| `DATABASE_PATH` | `./data/20h-fle.db` | Chemin du fichier de persistance SQLite local (`:memory:` en test). |
+| `SESSION_SECRET` | *(valeur dev)* | Clé secrète de signature des sessions. **Obligatoire en production** (le serveur refuse de démarrer avec exit code 1 si absent). |
+
+## Persistance SQLite
+
+Les données applicatives (comptes utilisateurs et sessions persistantes) sont conservées dans une base de données SQLite locale configurée par `DATABASE_PATH`.
+Le répertoire parent de la base est automatiquement créé si absent.
+En environnement de test (`NODE_ENV=test`), une base en mémoire (`:memory:`) ou un fichier temporaire isolé est utilisé afin de garantir l'étanchéité stricte avec l'environnement de développement.
 
 ## Commandes d'Exploitation
 

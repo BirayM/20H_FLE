@@ -1,13 +1,18 @@
 import http from "node:http";
 import { app } from "./app.js";
-import { resolvePort } from "./config/env.js";
+import { loadConfig } from "./config/env.js";
+import { closeDatabase, initDatabase } from "./db/client.js";
 
 /**
  * Démarre le serveur HTTP sur le port configuré ou le port spécifié.
- * Configure la journalisation sur stdout et la gestion propre de SIGINT / SIGTERM.
+ * Initialise la persistance SQLite, configure la journalisation sur stdout
+ * et assure la gestion propre de SIGINT / SIGTERM.
  */
 export function startServer(customPort?: number): Promise<http.Server> {
-  const port = customPort !== undefined ? customPort : resolvePort(process.env.PORT);
+  const config = loadConfig();
+  const port = customPort !== undefined ? customPort : config.port;
+
+  initDatabase(config.databasePath);
 
   return new Promise((resolve, reject) => {
     const server = app.listen(port, () => {
@@ -24,6 +29,7 @@ export function startServer(customPort?: number): Promise<http.Server> {
     const shutdown = (signal: string) => {
       process.stdout.write(`\n[server] Signal ${signal} reçu, arrêt propre du serveur...\n`);
       server.close(() => {
+        closeDatabase();
         process.stdout.write("[server] Serveur arrêté avec succès.\n");
         process.exit(0);
       });
@@ -38,6 +44,7 @@ export function startServer(customPort?: number): Promise<http.Server> {
     server.on("close", () => {
       process.removeListener("SIGINT", sigintListener);
       process.removeListener("SIGTERM", sigtermListener);
+      closeDatabase();
     });
   });
 }
