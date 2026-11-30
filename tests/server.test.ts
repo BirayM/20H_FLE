@@ -31,4 +31,50 @@ describe("Point d'entrée serveur (src/server.ts)", () => {
 
     expect(server.listening).toBe(false);
   });
+
+  it("refuse de démarrer et quitte avec process.exit(1) si SESSION_SECRET est absent en production", async () => {
+    const { vi } = await import("vitest");
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit: called");
+    }) as any);
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    const originalEnv = { ...process.env };
+    process.env.NODE_ENV = "production";
+    delete process.env.SESSION_SECRET;
+
+    try {
+      expect(() => startServer(0)).toThrow("process.exit: called");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[config] Erreur fatale: SESSION_SECRET est obligatoire en production")
+      );
+    } finally {
+      process.env = originalEnv;
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("refuse de démarrer et quitte avec process.exit(1) si SESSION_SECRET est vide en production", async () => {
+    const { vi } = await import("vitest");
+    const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
+      throw new Error("process.exit: called");
+    }) as any);
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    const originalEnv = { ...process.env };
+    process.env.NODE_ENV = "production";
+    process.env.SESSION_SECRET = "";
+
+    try {
+      expect(() => startServer(0)).toThrow("process.exit: called");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[config] Erreur fatale: SESSION_SECRET est obligatoire en production")
+      );
+    } finally {
+      process.env = originalEnv;
+      vi.restoreAllMocks();
+    }
+  });
 });

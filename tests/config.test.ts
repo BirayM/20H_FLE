@@ -67,12 +67,57 @@ describe("Configuration du serveur (resolvePort & loadConfig)", () => {
       const config = loadConfig({});
       expect(config.port).toBe(3000);
       expect(config.nodeEnv).toBe("development");
+      expect(config.databasePath).toBe("./data/20h-fle.db");
+      expect(config.sessionSecret).toBe("development_secret_only_change_in_production");
+      expect(stderrSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[config] Attention: SESSION_SECRET non défini en environnement de développement/test")
+      );
     });
 
     it("charge la configuration fournie par les variables d'environnement", () => {
-      const config = loadConfig({ PORT: "4000", NODE_ENV: "production" });
+      const config = loadConfig({
+        PORT: "4000",
+        NODE_ENV: "production",
+        DATABASE_PATH: "./data/custom.db",
+        SESSION_SECRET: "strong_production_secret_key_12345",
+      });
       expect(config.port).toBe(4000);
       expect(config.nodeEnv).toBe("production");
+      expect(config.databasePath).toBe("./data/custom.db");
+      expect(config.sessionSecret).toBe("strong_production_secret_key_12345");
+    });
+
+    it("prend en charge :memory: pour DATABASE_PATH", () => {
+      const config = loadConfig({
+        DATABASE_PATH: ":memory:",
+        SESSION_SECRET: "a_valid_secret",
+      });
+      expect(config.databasePath).toBe(":memory:");
+    });
+
+    it("refuse de démarrer avec process.exit(1) si SESSION_SECRET est absent en production", () => {
+      expect(() =>
+        loadConfig({
+          NODE_ENV: "production",
+        })
+      ).toThrow("process.exit: called");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[config] Erreur fatale: SESSION_SECRET est obligatoire en production")
+      );
+    });
+
+    it("refuse de démarrer avec process.exit(1) si SESSION_SECRET est une chaîne vide en production", () => {
+      expect(() =>
+        loadConfig({
+          NODE_ENV: "production",
+          SESSION_SECRET: "",
+        })
+      ).toThrow("process.exit: called");
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(stderrSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[config] Erreur fatale: SESSION_SECRET est obligatoire en production")
+      );
     });
   });
 });

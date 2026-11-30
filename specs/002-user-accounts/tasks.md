@@ -21,9 +21,9 @@ description: "Task list for 002-user-accounts feature implementation"
 
 **Purpose**: Initialisation des dépendances SQLite et documentation opérationnelle des variables d'environnement
 
-- [ ] T001 Installer la dépendance de production better-sqlite3 et la dépendance de développement @types/better-sqlite3 dans package.json
-- [ ] T002 [P] Mettre à jour le fichier modèle .env.example avec les variables supportées (PORT=3000, NODE_ENV=development, DATABASE_PATH=./data/20h-fle.db, SESSION_SECRET=development_secret_only_change_in_production) sans données sensibles ni secrets réels
-- [ ] T003 [P] Documenter dans README.md la configuration des variables d'environnement (DATABASE_PATH, SESSION_SECRET, PORT), la persistance SQLite et les commandes d'exploitation
+- [X] T001 Installer la dépendance de production better-sqlite3 et la dépendance de développement @types/better-sqlite3 dans package.json
+- [X] T002 [P] Mettre à jour le fichier modèle .env.example avec les variables supportées (PORT=3000, NODE_ENV=development, DATABASE_PATH=./data/20h-fle.db, SESSION_SECRET=development_secret_only_change_in_production) sans données sensibles ni secrets réels
+- [X] T003 [P] Documenter dans README.md la configuration des variables d'environnement (DATABASE_PATH, SESSION_SECRET, PORT), la persistance SQLite et les commandes d'exploitation
 
 ---
 
@@ -37,22 +37,22 @@ description: "Task list for 002-user-accounts feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T004 [P] Écrire les tests unitaires pour la résolution et validation de DATABASE_PATH et SESSION_SECRET dans tests/config.test.ts (vérifiant la valeur par défaut './data/20h-fle.db', la prise en charge de ':memory:', le refus de démarrage avec process.exit(1) et message sur stderr si SESSION_SECRET est absent/vide en production, et l'avertissement en dev/test)
-- [ ] T005 [P] Écrire les tests unitaires pour l'initialisation de la base SQLite et du schéma DDL dans tests/db.test.ts (vérifiant l'activation de PRAGMA foreign_keys = ON, la création des tables users et sessions, l'index unique insensible à la casse idx_users_email_lower, et les index idx_sessions_expires_at et idx_sessions_user_id)
-- [ ] T006 [P] Écrire les tests unitaires pour le service cryptographique scrypt dans tests/password.test.ts (vérifiant la dérivation avec sel aléatoire de 16 octets, le format stocké <salt_hex>:<hash_hex>, la vérification en temps constant via crypto.timingSafeEqual, le rejet des mots de passe erronés et la gestion des caractères Unicode)
+- [X] T004 [P] Écrire les tests unitaires pour la résolution et validation de DATABASE_PATH et SESSION_SECRET dans tests/config.test.ts (vérifiant la valeur par défaut './data/20h-fle.db', la prise en charge de ':memory:', le refus de démarrage avec process.exit(1) et message sur stderr si SESSION_SECRET est absent/vide en production, et l'avertissement en dev/test)
+- [X] T005 [P] Écrire les tests unitaires pour l'initialisation de la base SQLite et du schéma DDL dans tests/db.test.ts (vérifiant l'activation de PRAGMA foreign_keys = ON, la création des tables users et sessions, l'index unique insensible à la casse idx_users_email_lower, et les index idx_sessions_expires_at et idx_sessions_user_id)
+- [X] T006 [P] Écrire les tests unitaires pour le service cryptographique scrypt dans tests/password.test.ts (vérifiant la dérivation avec sel aléatoire de 16 octets, le format stocké <salt_hex>:<hash_hex>, la vérification en temps constant via crypto.timingSafeEqual, le rejet des mots de passe erronés et la gestion des caractères Unicode)
 
 ### Implementation for Foundation
 
-- [ ] T007 Étendre l'interface ServerConfig et la fonction loadConfig dans src/config/env.ts avec les contraintes : « DATABASE_PATH : Chemin du fichier SQLite (ex: './data/20h-fle.db'). Par défaut en local si non spécifié : './data/20h-fle.db' (avec création automatique du répertoire parent si absent). En environnement de test (NODE_ENV === 'test'), possibilité d'utiliser ':memory:'. SESSION_SECRET : Clé de chiffrement/signature des sessions. Règle absolue (FR-017) : si NODE_ENV === 'production' et que SESSION_SECRET est absent ou vide, le serveur écrit une erreur bloquante sur stderr et refuse de démarrer (process.exit(1)). En environnement development ou test, un avertissement est émis si une valeur par défaut de commodité est utilisée. »
-- [ ] T008 Implémenter le module de connexion SQLite avec better-sqlite3 dans src/db/client.ts (gestion de l'instance synchrone, création récursive des répertoires parents de DATABASE_PATH, et fermeture propre de la connexion)
-- [ ] T009 [P] Implémenter l'initialisation du schéma DDL dans src/db/schema.ts avec les contraintes : « PRAGMA foreign_keys = ON; Table users (id TEXT PRIMARY KEY NOT NULL, email TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL); Index CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email)); Table sessions (id TEXT PRIMARY KEY NOT NULL, user_id TEXT REFERENCES users(id) ON DELETE CASCADE, csrf_token TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL, last_active_at TEXT NOT NULL); Index CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at); CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id); »
-- [ ] T010 Implémenter le service de hachage et de vérification des mots de passe dans src/services/password.ts avec les contraintes du data-model : « Sel : 16 octets aléatoires générés via crypto.randomBytes(16). Paramètres scrypt (N=16384, r=8, p=1, keylen=64). Format stocké : 32 caractères hexadécimaux de sel (16 octets) + ':' + 128 caractères hexadécimaux de dérivation (64 octets). Vérification en temps constant via crypto.timingSafeEqual. Jamais journalisé ni exposé en clair. »
-- [ ] T011 [P] Implémenter le modèle et les requêtes préparées du compte utilisateur dans src/models/user.ts avec les contraintes du data-model : « id : UUID v4 conforme RFC 4122 (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i). Non nul, immuable. email : Syntaxe e-mail valide (/^[^\s@]+@[^\s@]+\.[^\s@]+$/). Normalisé en minuscules (.toLowerCase()) et sans espaces de bordure (.trim()). Longueur max 255 caractères. Unicité stricte en base de données. passwordHash : format <salt_hex>:<hash_hex>. createdAt et updatedAt : Horodatage UTC au format ISO 8601 (YYYY-MM-DDTHH:mm:ss.sssZ). »
-- [ ] T012 [P] Implémenter le modèle et les requêtes préparées de session dans src/models/session.ts avec les contraintes du data-model : « id : Chaîne de 64 caractères hexadécimaux (/^[0-9a-f]{64}$/). Générée via crypto.randomBytes(32).toString('hex'). userId : Clé étrangère pointant vers users.id avec ON DELETE CASCADE. Nul pour les visiteurs non authentifiés. csrfToken : Chaîne de 48 caractères hexadécimaux (/^[0-9a-f]{48}$/). Générée via crypto.randomBytes(24).toString('hex'). expiresAt : Date ISO 8601 UTC. Durée par défaut : Date.now() + 14 * 24 * 60 * 60 * 1000. lastActiveAt : Date ISO 8601 UTC mise à jour lors de requêtes authentifiées. »
-- [ ] T013 [P] Créer le gabarit partagé HTML5 accessible (lang="fr") dans src/views/common/layout.ts et le helper de rendu du champ masqué anti-CSRF dans src/views/common/csrf.ts
-- [ ] T014 Implémenter le middleware de session persistante dans src/middlewares/session.ts (extraction du cookie session_id, chargement/création de la session dans SQLite, renouvellement de la validité glissante de 14 jours, et sérialisation du cookie avec HttpOnly, SameSite=Lax, et Secure activé en production)
-- [ ] T015 Implémenter le middleware de protection anti-CSRF dans src/middlewares/csrf.ts (génération de jeton de session de 48 caractères hexadécimaux, vérification en temps constant du champ _csrf sur requêtes mutantes POST, et renvoi du statut HTTP 403 en cas d'absence ou d'invalidité)
-- [ ] T016 Enregistrer le parseur de formulaires urlencoded({ extended: false }), le middleware de session et le middleware anti-CSRF dans src/app.ts
+- [X] T007 Étendre l'interface ServerConfig et la fonction loadConfig dans src/config/env.ts avec les contraintes : « DATABASE_PATH : Chemin du fichier SQLite (ex: './data/20h-fle.db'). Par défaut en local si non spécifié : './data/20h-fle.db' (avec création automatique du répertoire parent si absent). En environnement de test (NODE_ENV === 'test'), possibilité d'utiliser ':memory:'. SESSION_SECRET : Clé de chiffrement/signature des sessions. Règle absolue (FR-017) : si NODE_ENV === 'production' et que SESSION_SECRET est absent ou vide, le serveur écrit une erreur bloquante sur stderr et refuse de démarrer (process.exit(1)). En environnement development ou test, un avertissement est émis si une valeur par défaut de commodité est utilisée. »
+- [X] T008 Implémenter le module de connexion SQLite avec better-sqlite3 dans src/db/client.ts (gestion de l'instance synchrone, création récursive des répertoires parents de DATABASE_PATH, et fermeture propre de la connexion)
+- [X] T009 [P] Implémenter l'initialisation du schéma DDL dans src/db/schema.ts avec les contraintes : « PRAGMA foreign_keys = ON; Table users (id TEXT PRIMARY KEY NOT NULL, email TEXT NOT NULL, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL); Index CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email)); Table sessions (id TEXT PRIMARY KEY NOT NULL, user_id TEXT REFERENCES users(id) ON DELETE CASCADE, csrf_token TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL, last_active_at TEXT NOT NULL); Index CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at); CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id); »
+- [X] T010 Implémenter le service de hachage et de vérification des mots de passe dans src/services/password.ts avec les contraintes du data-model : « Sel : 16 octets aléatoires générés via crypto.randomBytes(16). Paramètres scrypt (N=16384, r=8, p=1, keylen=64). Format stocké : 32 caractères hexadécimaux de sel (16 octets) + ':' + 128 caractères hexadécimaux de dérivation (64 octets). Vérification en temps constant via crypto.timingSafeEqual. Jamais journalisé ni exposé en clair. »
+- [X] T011 [P] Implémenter le modèle et les requêtes préparées du compte utilisateur dans src/models/user.ts avec les contraintes du data-model : « id : UUID v4 conforme RFC 4122 (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i). Non nul, immuable. email : Syntaxe e-mail valide (/^[^\s@]+@[^\s@]+\.[^\s@]+$/). Normalisé en minuscules (.toLowerCase()) et sans espaces de bordure (.trim()). Longueur max 255 caractères. Unicité stricte en base de données. passwordHash : format <salt_hex>:<hash_hex>. createdAt et updatedAt : Horodatage UTC au format ISO 8601 (YYYY-MM-DDTHH:mm:ss.sssZ). »
+- [X] T012 [P] Implémenter le modèle et les requêtes préparées de session dans src/models/session.ts avec les contraintes du data-model : « id : Chaîne de 64 caractères hexadécimaux (/^[0-9a-f]{64}$/). Générée via crypto.randomBytes(32).toString('hex'). userId : Clé étrangère pointant vers users.id avec ON DELETE CASCADE. Nul pour les visiteurs non authentifiés. csrfToken : Chaîne de 48 caractères hexadécimaux (/^[0-9a-f]{48}$/). Générée via crypto.randomBytes(24).toString('hex'). expiresAt : Date ISO 8601 UTC. Durée par défaut : Date.now() + 14 * 24 * 60 * 60 * 1000. lastActiveAt : Date ISO 8601 UTC mise à jour lors de requêtes authentifiées. »
+- [X] T013 [P] Créer le gabarit partagé HTML5 accessible (lang="fr") dans src/views/common/layout.ts et le helper de rendu du champ masqué anti-CSRF dans src/views/common/csrf.ts
+- [X] T014 Implémenter le middleware de session persistante dans src/middlewares/session.ts (extraction du cookie session_id, chargement/création de la session dans SQLite, renouvellement de la validité glissante de 14 jours, et sérialisation du cookie avec HttpOnly, SameSite=Lax, et Secure activé en production)
+- [X] T015 Implémenter le middleware de protection anti-CSRF dans src/middlewares/csrf.ts (génération de jeton de session de 48 caractères hexadécimaux, vérification en temps constant du champ _csrf sur requêtes mutantes POST, et renvoi du statut HTTP 403 en cas d'absence ou d'invalidité)
+- [X] T016 Enregistrer le parseur de formulaires urlencoded({ extended: false }), le middleware de session et le middleware anti-CSRF dans src/app.ts
 
 **Checkpoint**: Socle fondamental validé — l'implémentation des user stories peut débuter.
 
@@ -68,14 +68,14 @@ description: "Task list for 002-user-accounts feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T017 [P] [US1] Écrire les tests d'intégration HTTP pour le parcours d'inscription dans tests/auth.test.ts (vérifiant GET /inscription avec champ masqué _csrf, soumission POST /inscription valide avec redirection 303 vers /, émission du cookie session_id HttpOnly; SameSite=Lax, rejet HTTP 422 avec message « L'adresse e-mail n'est pas valide. » si syntaxe invalide, rejet HTTP 422 avec message « Le mot de passe doit comporter au moins 10 caractères. » si < 10 caractères, rejet HTTP 422 avec message « Cette adresse e-mail est déjà utilisée. » si doublon insensible à la casse, accessibilité des erreurs via role="alert" et aria-describedby, et non-restitution du mot de passe en clair dans le formulaire réaffiché)
+- [X] T017 [P] [US1] Écrire les tests d'intégration HTTP pour le parcours d'inscription dans tests/auth.test.ts (vérifiant GET /inscription avec champ masqué _csrf, soumission POST /inscription valide avec redirection 303 vers /, émission du cookie session_id HttpOnly; SameSite=Lax, rejet HTTP 422 avec message « L'adresse e-mail n'est pas valide. » si syntaxe invalide, rejet HTTP 422 avec message « Le mot de passe doit comporter au moins 10 caractères. » si < 10 caractères, rejet HTTP 422 avec message « Cette adresse e-mail est déjà utilisée. » si doublon insensible à la casse, accessibilité des erreurs via role="alert" et aria-describedby, et non-restitution du mot de passe en clair dans le formulaire réaffiché)
 
 ### Implementation for User Story 1
 
-- [ ] T018 [P] [US1] Créer la vue SSR du formulaire d'inscription dans src/views/register.ts avec champs <label for="email">, <input type="email" id="email" name="email">, <label for="password">, <input type="password" id="password" name="password">, champ caché _csrf, restitution sécurisée de l'e-mail saisi avec mot de passe toujours vidé conformément à FR-004, et messages d'erreur reliés via aria-describedby et role="alert"
-- [ ] T019 [US1] Implémenter la logique métier d'inscription dans src/services/auth.ts avec les contraintes : « Normalisation de l'email : minuscules (.toLowerCase()) et sans espaces (.trim()). Validation syntaxique (/^[^\s@]+@[^\s@]+\.[^\s@]+$/). Longueur mot de passe : au moins 10 caractères (password.length >= 10). Unicité insensible à la casse : vérification de l'absence préalable dans users. Hachage via crypto.scrypt. Insertion du compte dans users. Création de la session authentifiée liée à l'utilisateur dans sessions. »
-- [ ] T020 [US1] Mettre à jour la vue de la page d'accueil dans src/views/home.ts pour accepter le modèle HomeViewModel et afficher « Connecté en tant que <adresse e-mail> » si une session authentifiée est active, ou les liens « S'inscrire » et « Se connecter » si anonyme
-- [ ] T021 [US1] Enregistrer les routes GET /inscription et POST /inscription, et mettre à jour la route GET / dans src/app.ts pour traiter la création de compte, l'émission du cookie session_id et l'affichage contextuel de la page d'accueil
+- [X] T018 [P] [US1] Créer la vue SSR du formulaire d'inscription dans src/views/register.ts avec champs <label for="email">, <input type="email" id="email" name="email">, <label for="password">, <input type="password" id="password" name="password">, champ caché _csrf, restitution sécurisée de l'e-mail saisi avec mot de passe toujours vidé conformément à FR-004, et messages d'erreur reliés via aria-describedby et role="alert"
+- [X] T019 [US1] Implémenter la logique métier d'inscription dans src/services/auth.ts avec les contraintes : « Normalisation de l'email : minuscules (.toLowerCase()) et sans espaces (.trim()). Validation syntaxique (/^[^\s@]+@[^\s@]+\.[^\s@]+$/). Longueur mot de passe : au moins 10 caractères (password.length >= 10). Unicité insensible à la casse : vérification de l'absence préalable dans users. Hachage via crypto.scrypt. Insertion du compte dans users. Création de la session authentifiée liée à l'utilisateur dans sessions. »
+- [X] T020 [US1] Mettre à jour la vue de la page d'accueil dans src/views/home.ts pour accepter le modèle HomeViewModel et afficher « Connecté en tant que <adresse e-mail> » si une session authentifiée est active, ou les liens « S'inscrire » et « Se connecter » si anonyme
+- [X] T021 [US1] Enregistrer les routes GET /inscription et POST /inscription, et mettre à jour la route GET / dans src/app.ts pour traiter la création de compte, l'émission du cookie session_id et l'affichage contextuel de la page d'accueil
 
 **Checkpoint**: User Story 1 (MVP) complètement fonctionnelle et testable de façon autonome.
 
@@ -91,13 +91,13 @@ description: "Task list for 002-user-accounts feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T022 [P] [US2] Écrire les tests d'intégration HTTP pour la connexion dans tests/auth.test.ts (vérifiant GET /connexion avec champ _csrf et champ caché returnTo, soumission POST /connexion valide avec cookie session_id et redirection 303 vers / ou returnTo si chemin local strict, neutralisation des redirections ouvertes non locales ex //evil.com réinitialisées à /, et réponse HTTP 422 avec message neutre uniforme « Identifiants incorrects » quel que soit le motif de l'échec)
+- [X] T022 [P] [US2] Écrire les tests d'intégration HTTP pour la connexion dans tests/auth.test.ts (vérifiant GET /connexion avec champ _csrf et champ caché returnTo, soumission POST /connexion valide avec cookie session_id et redirection 303 vers / ou returnTo si chemin local strict, neutralisation des redirections ouvertes non locales ex //evil.com réinitialisées à /, et réponse HTTP 422 avec message neutre uniforme « Identifiants incorrects » quel que soit le motif de l'échec)
 
 ### Implementation for User Story 2
 
-- [ ] T023 [P] [US2] Créer la vue SSR du formulaire de connexion dans src/views/login.ts avec champs <label for="email">, <label for="password">, champs masqués _csrf et returnTo, bouton de soumission et conteneur d'erreur globale neutre « Identifiants incorrects » avec role="alert"
-- [ ] T024 [US2] Implémenter la logique métier de connexion dans src/services/auth.ts avec les contraintes : « Recherche de l'utilisateur par e-mail en minuscules. Vérification du mot de passe via crypto.timingSafeEqual sur la clé dérivée scrypt. Si utilisateur non trouvé ou mot de passe non concordant : rejet unifié avec erreur 'Identifiants incorrects' sans indiquer si l'adresse existe (FR-009). Si succès : création de la session persistante liée au user_id. »
-- [ ] T025 [US2] Enregistrer les routes GET /connexion et POST /connexion dans src/app.ts avec validation de returnTo selon la règle : « Doit être un chemin absolu local (commence par '/', ne commence pas par '//', sans caractères ':' ou protocoles externes). Si invalide, il est réinitialisé à '/' », émission du cookie session_id et redirection vers la destination validée
+- [X] T023 [P] [US2] Créer la vue SSR du formulaire de connexion dans src/views/login.ts avec champs <label for="email">, <label for="password">, champs masqués _csrf et returnTo, bouton de soumission et conteneur d'erreur globale neutre « Identifiants incorrects » avec role="alert"
+- [X] T024 [US2] Implémenter la logique métier de connexion dans src/services/auth.ts avec les contraintes : « Recherche de l'utilisateur par e-mail en minuscules. Vérification du mot de passe via crypto.timingSafeEqual sur la clé dérivée scrypt. Si utilisateur non trouvé ou mot de passe non concordant : rejet unifié avec erreur 'Identifiants incorrects' sans indiquer si l'adresse existe (FR-009). Si succès : création de la session persistante liée au user_id. »
+- [X] T025 [US2] Enregistrer les routes GET /connexion et POST /connexion dans src/app.ts avec validation de returnTo selon la règle : « Doit être un chemin absolu local (commence par '/', ne commence pas par '//', sans caractères ':' ou protocoles externes). Si invalide, il est réinitialisé à '/' », émission du cookie session_id et redirection vers la destination validée
 
 **Checkpoint**: User Stories 1 et 2 fonctionnelles et testables indépendamment.
 
@@ -113,13 +113,13 @@ description: "Task list for 002-user-accounts feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T026 [P] [US3] Écrire les tests d'intégration HTTP pour la déconnexion dans tests/auth.test.ts (vérifiant la soumission POST /deconnexion avec jeton _csrf valide, la suppression de la session correspondante dans la base SQLite, l'invalidation du cookie avec Set-Cookie contenant Max-Age=0, la redirection 303 vers /, et l'affichage de l'accueil en état non connecté)
+- [X] T026 [P] [US3] Écrire les tests d'intégration HTTP pour la déconnexion dans tests/auth.test.ts (vérifiant la soumission POST /deconnexion avec jeton _csrf valide, la suppression de la session correspondante dans la base SQLite, l'invalidation du cookie avec Set-Cookie contenant Max-Age=0, la redirection 303 vers /, et l'affichage de l'accueil en état non connecté)
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Implémenter la méthode de révocation de session dans src/services/auth.ts (suppression de l'entrée correspondant à l'identifiant de session dans la table sessions de SQLite)
-- [ ] T028 [US3] Mettre à jour src/views/home.ts pour intégrer le formulaire de déconnexion accessible (<form method="POST" action="/deconnexion"><input type="hidden" name="_csrf" value="..."><button type="submit">Se déconnecter</button></form>) lorsque l'utilisateur est authentifié
-- [ ] T029 [US3] Enregistrer la route POST /deconnexion dans src/app.ts appelant la révocation de session, effaçant le cookie session_id avec res.clearCookie (Max-Age=0, HttpOnly, SameSite=Lax) et redirigeant vers /
+- [X] T027 [US3] Implémenter la méthode de révocation de session dans src/services/auth.ts (suppression de l'entrée correspondant à l'identifiant de session dans la table sessions de SQLite)
+- [X] T028 [US3] Mettre à jour src/views/home.ts pour intégrer le formulaire de déconnexion accessible (<form method="POST" action="/deconnexion"><input type="hidden" name="_csrf" value="..."><button type="submit">Se déconnecter</button></form>) lorsque l'utilisateur est authentifié
+- [X] T029 [US3] Enregistrer la route POST /deconnexion dans src/app.ts appelant la révocation de session, effaçant le cookie session_id avec res.clearCookie (Max-Age=0, HttpOnly, SameSite=Lax) et redirigeant vers /
 
 **Checkpoint**: User Stories 1, 2 et 3 fonctionnelles et validées en isolation.
 
@@ -135,13 +135,13 @@ description: "Task list for 002-user-accounts feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T030 [P] [US4] Écrire les tests d'intégration HTTP pour la route /compte dans tests/account.test.ts (vérifiant la redirection 303 vers /connexion?returnTo=/compte pour un visiteur non authentifié, le statut 200 avec affichage de l'e-mail pour un utilisateur connecté, la présence des en-têtes de cache Cache-Control: no-cache, no-store, must-revalidate, Pragma: no-cache, Expires: 0, et le bon fonctionnement au retour arrière après déconnexion)
+- [X] T030 [P] [US4] Écrire les tests d'intégration HTTP pour la route /compte dans tests/account.test.ts (vérifiant la redirection 303 vers /connexion?returnTo=/compte pour un visiteur non authentifié, le statut 200 avec affichage de l'e-mail pour un utilisateur connecté, la présence des en-têtes de cache Cache-Control: no-cache, no-store, must-revalidate, Pragma: no-cache, Expires: 0, et le bon fonctionnement au retour arrière après déconnexion)
 
 ### Implementation for User Story 4
 
-- [ ] T031 [P] [US4] Créer le middleware de garde d'authentification dans src/middlewares/auth-guard.ts avec la règle : « Si aucune session authentifiée active n'est associée à la requête, interrompre le traitement et renvoyer une redirection 303 vers /connexion?returnTo=${encodeURIComponent(req.originalUrl)} »
-- [ ] T032 [P] [US4] Créer la vue SSR de l'espace réservé dans src/views/account.ts avec le modèle AccountViewModel affichant l'adresse e-mail du compte, la date de création, un lien vers l'accueil et le formulaire de déconnexion sécurisé
-- [ ] T033 [US4] Enregistrer la route GET /compte dans src/app.ts protégée par le middleware authGuard, configurant les en-têtes de contrôle du cache no-cache, no-store, must-revalidate et effectuant le rendu via src/views/account.ts
+- [X] T031 [P] [US4] Créer le middleware de garde d'authentification dans src/middlewares/auth-guard.ts avec la règle : « Si aucune session authentifiée active n'est associée à la requête, interrompre le traitement et renvoyer une redirection 303 vers /connexion?returnTo=${encodeURIComponent(req.originalUrl)} »
+- [X] T032 [P] [US4] Créer la vue SSR de l'espace réservé dans src/views/account.ts avec le modèle AccountViewModel affichant l'adresse e-mail du compte, la date de création, un lien vers l'accueil et le formulaire de déconnexion sécurisé
+- [X] T033 [US4] Enregistrer la route GET /compte dans src/app.ts protégée par le middleware authGuard, configurant les en-têtes de contrôle du cache no-cache, no-store, must-revalidate et effectuant le rendu via src/views/account.ts
 
 **Checkpoint**: User Stories 1, 2, 3 et 4 fonctionnelles et testées.
 
@@ -157,14 +157,14 @@ description: "Task list for 002-user-accounts feature implementation"
 
 > **NOTE: Rédiger ces tests EN PREMIER et s'assurer qu'ils ÉCHOUENT avant d'implémenter le code**
 
-- [ ] T034 [P] [US5] Écrire les tests d'intégration anti-CSRF dans tests/csrf.test.ts (vérifiant le rejet systématique HTTP 403 avec document HTML explicite en français pour toute soumission POST vers /inscription, /connexion et /deconnexion sans champ _csrf, avec jeton falsifié ou avec session expirée, et l'absence d'effet de bord sur les données)
-- [ ] T035 [P] [US5] Écrire les tests d'intégrité et de persistance des sessions dans tests/auth.test.ts (vérifiant la présence des attributs HttpOnly et SameSite=Lax sur le cookie session_id, l'activation du drapeau Secure lorsque NODE_ENV=production, la persistance des comptes et sessions après réouverture de la base SQLite simulant un redémarrage serveur, et l'absence totale de mots de passe en clair dans la table users)
-- [ ] T036 [P] [US5] Écrire les tests de démarrage sécurisé en production dans tests/server.test.ts (vérifiant l'arrêt bloquant avec process.exit(1) et émission d'un message explicite sur stderr lorsque NODE_ENV=production et que SESSION_SECRET est absent ou chaîne vide)
+- [X] T034 [P] [US5] Écrire les tests d'intégration anti-CSRF dans tests/csrf.test.ts (vérifiant le rejet systématique HTTP 403 avec document HTML explicite en français pour toute soumission POST vers /inscription, /connexion et /deconnexion sans champ _csrf, avec jeton falsifié ou avec session expirée, et l'absence d'effet de bord sur les données)
+- [X] T035 [P] [US5] Écrire les tests d'intégrité et de persistance des sessions dans tests/auth.test.ts (vérifiant la présence des attributs HttpOnly et SameSite=Lax sur le cookie session_id, l'activation du drapeau Secure lorsque NODE_ENV=production, la persistance des comptes et sessions après réouverture de la base SQLite simulant un redémarrage serveur, et l'absence totale de mots de passe en clair dans la table users)
+- [X] T036 [P] [US5] Écrire les tests de démarrage sécurisé en production dans tests/server.test.ts (vérifiant l'arrêt bloquant avec process.exit(1) et émission d'un message explicite sur stderr lorsque NODE_ENV=production et que SESSION_SECRET est absent ou chaîne vide)
 
 ### Implementation for User Story 5
 
-- [ ] T037 [US5] Créer le gestionnaire de rendu de page d'erreur 403 Forbidden accessible en français dans src/views/not-found.ts (ou vue d'erreur dédiée) informant l'utilisateur que sa session a expiré ou que la requête n'est pas autorisée et l'invitant à réactualiser le formulaire
-- [ ] T038 [US5] Finaliser la sécurisation du middleware de session dans src/middlewares/session.ts et de l'application dans src/app.ts avec purge automatique des sessions expirées (expires_at <= datetime('now')) et vérification stricte du drapeau Secure en production
+- [X] T037 [US5] Créer le gestionnaire de rendu de page d'erreur 403 Forbidden accessible en français dans src/views/not-found.ts (ou vue d'erreur dédiée) informant l'utilisateur que sa session a expiré ou que la requête n'est pas autorisée et l'invitant à réactualiser le formulaire
+- [X] T038 [US5] Finaliser la sécurisation du middleware de session dans src/middlewares/session.ts et de l'application dans src/app.ts avec purge automatique des sessions expirées (expires_at <= datetime('now')) et vérification stricte du drapeau Secure en production
 
 **Checkpoint**: L'ensemble des 5 user stories est complètement implémenté, sécurisé et validé.
 
@@ -174,10 +174,10 @@ description: "Task list for 002-user-accounts feature implementation"
 
 **Purpose**: Validation finale transversale, conformité stricte du typage et exécution des scénarios bout-en-bout
 
-- [ ] T039 Exécuter la vérification stricte du typage sur l'ensemble des fichiers TypeScript avec npm run typecheck dans tsconfig.json
-- [ ] T040 Exécuter l'intégralité de la suite de tests automatisés avec npm test et vérifier 100% de réussite dans tests/
-- [ ] T041 Valider la compilation de production avec npm run build et vérifier la conformité du dossier dist/ sans aucun fichier de test via tsconfig.build.json
-- [ ] T042 Exécuter et valider l'ensemble des scénarios de validation opérationnelle décrits dans specs/002-user-accounts/quickstart.md
+- [X] T039 Exécuter la vérification stricte du typage sur l'ensemble des fichiers TypeScript avec npm run typecheck dans tsconfig.json
+- [X] T040 Exécuter l'intégralité de la suite de tests automatisés avec npm test et vérifier 100% de réussite dans tests/
+- [X] T041 Valider la compilation de production avec npm run build et vérifier la conformité du dossier dist/ sans aucun fichier de test via tsconfig.build.json
+- [X] T042 Exécuter et valider l'ensemble des scénarios de validation opérationnelle décrits dans specs/002-user-accounts/quickstart.md
 
 ---
 
