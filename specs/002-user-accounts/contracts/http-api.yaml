@@ -1,0 +1,255 @@
+openapi: 3.1.0
+info:
+  title: API Comptes Utilisateurs et Authentification 20H-FLE
+  description: Contrat d'interface HTTP pour les fonctionnalités d'inscription, connexion, déconnexion et espace compte (FR-001 à FR-018).
+  version: 1.0.0
+paths:
+  /:
+    get:
+      summary: Page d'accueil avec état de connexion (FR-006, US-1, US-2)
+      description: Rendu côté serveur de la page d'accueil. Affiche l'adresse de l'apprenant connecté et le bouton de déconnexion, ou les liens d'accès si visiteur anonyme.
+      responses:
+        '200':
+          description: Page d'accueil servie en HTML5 avec statut d'authentification contextuel.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /inscription:
+    get:
+      summary: Formulaire d'inscription (FR-001, US-1)
+      description: Fournit la page d'inscription avec les champs email, mot de passe et jeton anti-CSRF masqué. Initialise une session pré-authentifiée si nécessaire.
+      responses:
+        '200':
+          description: Page contenant le formulaire d'inscription.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+    post:
+      summary: Soumission de création de compte (FR-001 à FR-005, US-1)
+      description: Crée un compte utilisateur, génère une empreinte de mot de passe via crypto.scrypt, initialise la session persistante et redirige vers l'accueil.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  description: Adresse e-mail valide et unique de l'utilisateur.
+                password:
+                  type: string
+                  format: password
+                  minLength: 10
+                  description: Mot de passe contenant au moins 10 caractères.
+                _csrf:
+                  type: string
+                  description: Jeton secret anti-CSRF issu de la session active.
+              required:
+                - email
+                - password
+                - _csrf
+      responses:
+        '303':
+          description: Compte créé et authentifié avec succès. Redirection vers la page d'accueil.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /
+            Set-Cookie:
+              schema:
+                type: string
+                example: session_id=0123456789abcdef...; Path=/; HttpOnly; SameSite=Lax
+        '403':
+          description: Jeton anti-CSRF absent, invalide ou expiré (FR-016).
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+        '422':
+          description: Erreur de validation (e-mail syntaxiquement invalide, mot de passe < 10 caractères, ou e-mail déjà existant) (FR-002, FR-003, FR-004).
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /connexion:
+    get:
+      summary: Formulaire de connexion (FR-007, US-2)
+      description: Fournit la page de connexion avec les champs email, mot de passe et jeton anti-CSRF. Préserve le paramètre returnTo si fourni.
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          description: Chemin de redirection après connexion réussie (ex /compte).
+          schema:
+            type: string
+            example: /compte
+      responses:
+        '200':
+          description: Page contenant le formulaire d'authentification.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+    post:
+      summary: Soumission d'authentification (FR-007 à FR-009, US-2)
+      description: Vérifie les identifiants en temps constant, crée la session persistante et redirige vers la cible autorisée ou l'accueil.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  description: Adresse e-mail du compte (insensible à la casse).
+                password:
+                  type: string
+                  format: password
+                  description: Mot de passe du compte.
+                _csrf:
+                  type: string
+                  description: Jeton secret anti-CSRF.
+                returnTo:
+                  type: string
+                  description: Chemin relatif local de destination post-connexion.
+              required:
+                - email
+                - password
+                - _csrf
+      responses:
+        '303':
+          description: Authentification réussie. Redirection vers la ressource sollicitée ou l'accueil.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /compte
+            Set-Cookie:
+              schema:
+                type: string
+                example: session_id=0123456789abcdef...; Path=/; HttpOnly; SameSite=Lax
+        '403':
+          description: Jeton anti-CSRF absent ou invalide.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+        '422':
+          description: Échec d'authentification. Affiche le message neutre uniforme « Identifiants incorrects » (FR-009).
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /deconnexion:
+    post:
+      summary: Déconnexion de l'utilisateur (FR-010, US-3)
+      description: Détruit la session active en base SQLite, invalide le cookie de session et redirige vers la page d'accueil.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                _csrf:
+                  type: string
+                  description: Jeton secret anti-CSRF de la session à clore.
+              required:
+                - _csrf
+      responses:
+        '303':
+          description: Session détruite. Redirection vers l'accueil en état déconnecté.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /
+            Set-Cookie:
+              schema:
+                type: string
+                example: session_id=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax
+        '403':
+          description: Jeton anti-CSRF absent ou invalide.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /compte:
+    get:
+      summary: Espace réservé de l'utilisateur connecté (FR-011, FR-012, US-4)
+      description: Affiche les informations du compte de l'utilisateur connecté avec désactivation stricte du cache. Redirige les visiteurs anonymes vers /connexion.
+      responses:
+        '200':
+          description: Page de compte affichant l'adresse e-mail de l'apprenant connecté.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+            Cache-Control:
+              schema:
+                type: string
+                example: no-cache, no-store, must-revalidate
+          content:
+            text/html:
+              schema:
+                type: string
+        '303':
+          description: Utilisateur non connecté. Redirection vers la page de connexion avec paramètre de retour (FR-012).
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /connexion?returnTo=/compte
