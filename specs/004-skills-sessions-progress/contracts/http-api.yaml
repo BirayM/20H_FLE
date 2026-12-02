@@ -1,0 +1,425 @@
+openapi: 3.1.0
+info:
+  title: API HTTP 20H-FLE - Compétences, Séances et Progression vers 20 Heures
+  version: 0.1.0
+  description: >
+    Contrat d'interface HTTP complet pour la gestion des compétences d'apprentissage,
+    la consignation manuelle des séances de pratique, l'historique chronologique,
+    l'attribution du badge d'accomplissement et la visualisation de la progression vers 20h.
+    Application en rendu serveur pur (SSR-First) sans framework client.
+paths:
+  /competences:
+    get:
+      summary: Liste des compétences de l'apprenant connecté
+      description: Restitue la vue HTML recensant toutes les compétences de l'utilisateur avec leur jauge vers 20h et leur badge éventuel.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Page HTML de la liste des compétences (FR-005, FR-020).
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '303':
+          description: Redirection vers /connexion?returnTo=/competences si visiteur anonyme (FR-001).
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /connexion?returnTo=/competences
+    post:
+      summary: Création d'une nouvelle compétence
+      description: Valide et enregistre une compétence rattachée au compte de l'utilisateur connecté (FR-003, FR-004).
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+                - name
+              properties:
+                _csrf:
+                  type: string
+                  description: Jeton anti-CSRF secret de session (FR-022).
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  description: Nom de la compétence (ex. "Compréhension orale B1").
+                description:
+                  type: string
+                  maxLength: 1000
+                  description: Description facultative de la compétence.
+      responses:
+        '303':
+          description: Création réussie, redirection vers la vue détaillée de la nouvelle compétence.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /competences/e7a2b0e4-9876-4d1a-a000-0123456789ab
+        '422':
+          description: Erreur de validation (nom vide ou trop long), réaffichage du formulaire avec message d'erreur.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '403':
+          description: Jeton anti-CSRF invalide ou absent.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+
+  /competences/nouvelle:
+    get:
+      summary: Formulaire de création d'une compétence
+      description: Restitue le formulaire HTML permettant de renseigner l'intitulé et la description.
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Formulaire de création de compétence.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '303':
+          description: Redirection vers /connexion?returnTo=/competences/nouvelle si anonyme.
+
+  /competences/{id}:
+    get:
+      summary: Fiche détaillée d'une compétence, progression et historique
+      description: >
+        Affiche la jauge de progression vers 20 heures, le cumul exact, le badge et la mascotte de célébration
+        si débloqués, l'historique chronologique des séances et le formulaire d'ajout rapide (FR-005, FR-015, FR-019).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Vue détaillée de la compétence.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '404':
+          description: Compétence inexistante ou appartenant à un autre utilisateur (étanchéité absolue FR-002, SC-003).
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '303':
+          description: Redirection vers la connexion si anonyme.
+
+  /competences/{id}/modifier:
+    get:
+      summary: Formulaire d'édition d'une compétence
+      description: Restitue le formulaire HTML pré-rempli pour modifier le nom et la description (FR-006).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Formulaire d'édition de la compétence.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '404':
+          description: Compétence introuvable ou appartenant à un tiers.
+    post:
+      summary: Enregistrement des modifications d'une compétence
+      description: Met à jour les métadonnées de la compétence (FR-006).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+                - name
+              properties:
+                _csrf:
+                  type: string
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                description:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '303':
+          description: Mise à jour réussie, redirection vers /competences/{id}.
+        '422':
+          description: Erreur de validation du nom de la compétence.
+        '404':
+          description: Compétence introuvable ou appartenant à un tiers.
+        '403':
+          description: Jeton anti-CSRF invalide.
+
+  /competences/{id}/supprimer:
+    get:
+      summary: Écran de confirmation de suppression d'une compétence
+      description: >
+        Présente un écran explicite avec le récapitulatif de la compétence, le nombre de séances qui seront détruites,
+        un lien d'annulation et le bouton de suppression définitive (FR-007, Clarification Q4).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Écran intermédiaire de confirmation de suppression.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '404':
+          description: Compétence introuvable ou appartenant à un tiers.
+    post:
+      summary: Suppression définitive d'une compétence et de ses données liées
+      description: Supprime la compétence et détruit en cascade ses séances et son éventuel badge (FR-007).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+              properties:
+                _csrf:
+                  type: string
+      responses:
+        '303':
+          description: Suppression validée, redirection vers /competences.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /competences
+        '404':
+          description: Compétence introuvable ou appartenant à un tiers.
+        '403':
+          description: Jeton anti-CSRF invalide.
+
+  /competences/{id}/seances:
+    post:
+      summary: Consignation d'une séance de pratique
+      description: >
+        Ajoute une séance à la compétence, recalcule le cumul et débloque le badge si seuil de 20 heures atteint (FR-008, FR-013, FR-017).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+                - hours
+                - minutes
+                - session_date
+              properties:
+                _csrf:
+                  type: string
+                hours:
+                  type: integer
+                  minimum: 0
+                  maximum: 24
+                minutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 59
+                session_date:
+                  type: string
+                  format: date
+                  example: "2026-12-02"
+                notes:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '303':
+          description: Séance consignée, redirection vers /competences/{id}.
+        '422':
+          description: Erreur de validation (durée <= 0, date future, etc.).
+        '404':
+          description: Compétence introuvable ou appartenant à un tiers.
+        '403':
+          description: Jeton anti-CSRF invalide.
+
+  /competences/{id}/seances/{sessionId}/modifier:
+    get:
+      summary: Formulaire de modification d'une séance
+      description: Restitue les informations pré-remplies de la séance et le formulaire de suppression associé (FR-012).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Formulaire d'édition de la séance.
+        '404':
+          description: Séances ou compétence introuvable ou appartenant à un tiers.
+    post:
+      summary: Enregistrement des modifications d'une séance
+      description: Met à jour la séance et recalcule automatiquement le cumul de la compétence (FR-012, FR-013).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+                - hours
+                - minutes
+                - session_date
+              properties:
+                _csrf:
+                  type: string
+                hours:
+                  type: integer
+                  minimum: 0
+                  maximum: 24
+                minutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 59
+                session_date:
+                  type: string
+                  format: date
+                notes:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '303':
+          description: Séance mise à jour, redirection vers /competences/{id}.
+        '422':
+          description: Erreur de validation de durée ou de date.
+        '404':
+          description: Séances ou compétence introuvable ou appartenant à un tiers.
+        '403':
+          description: Jeton anti-CSRF invalide.
+
+  /competences/{id}/seances/{sessionId}/supprimer:
+    post:
+      summary: Suppression définitive d'une séance
+      description: Supprime la séance et actualise immédiatement le cumul de la compétence sans retirer un badge déjà acquis (FR-012, FR-013, FR-018).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+              properties:
+                _csrf:
+                  type: string
+      responses:
+        '303':
+          description: Séance supprimée, redirection vers /competences/{id}.
+        '404':
+          description: Séance introuvable ou appartenant à un tiers.
+        '403':
+          description: Jeton anti-CSRF invalide.
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session_id

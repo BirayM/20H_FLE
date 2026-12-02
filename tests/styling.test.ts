@@ -508,5 +508,98 @@ describe("Phase 2 - Fondations du Système de Design", () => {
         expect(res.text).not.toMatch(externalDomainRegex);
       }
     });
+
+    it("vérifie l'accessibilité des formulaires, la jauge et la conformité HTML5 des vues de compétences (Phase 8 - T036)", async () => {
+      // Session utilisateur
+      const regRes = await request(app).get("/inscription");
+      const cookie = regRes.headers["set-cookie"]?.[0] || "";
+      const csrf = regRes.text.match(/name="_csrf"\s+value="([0-9a-f]+)"/i)?.[1] || "";
+
+      const authRes = await request(app)
+        .post("/inscription")
+        .set("Cookie", [cookie])
+        .type("form")
+        .send({
+          email: "accessibility@example.com",
+          password: "SuperSecretPassword123",
+          _csrf: csrf,
+        });
+
+      const authCookie = authRes.headers["set-cookie"]?.[0] || cookie;
+
+      const compRes = await request(app)
+        .get("/competences")
+        .set("Cookie", [authCookie]);
+      const authCsrf = compRes.text.match(/name="_csrf"\s+value="([0-9a-f]+)"/i)?.[1] || "";
+
+      // Création d'une compétence
+      const createRes = await request(app)
+        .post("/competences")
+        .set("Cookie", [authCookie])
+        .type("form")
+        .send({
+          name: "Grammaire A2",
+          _csrf: authCsrf,
+        });
+
+      const skillId = createRes.headers.location!.split("/").pop()!;
+
+      // Ajout d'une séance
+      await request(app)
+        .post(`/competences/${skillId}/seances`)
+        .set("Cookie", [authCookie])
+        .type("form")
+        .send({
+          hours: "1",
+          minutes: "30",
+          session_date: "2026-11-20",
+          notes: "Notes de travail",
+          _csrf: authCsrf,
+        });
+
+      const detailRes = await request(app)
+        .get(`/competences/${skillId}`)
+        .set("Cookie", [authCookie]);
+
+      const sessionMatch = detailRes.text.match(
+        new RegExp(`/competences/${skillId}/seances/([0-9a-f-]+)/modifier`)
+      );
+      const sessionId = sessionMatch![1];
+
+      const pages = [
+        await request(app).get("/competences").set("Cookie", [authCookie]),
+        await request(app).get("/competences/nouvelle").set("Cookie", [authCookie]),
+        detailRes,
+        await request(app).get(`/competences/${skillId}/modifier`).set("Cookie", [authCookie]),
+        await request(app).get(`/competences/${skillId}/supprimer`).set("Cookie", [authCookie]),
+        await request(app).get(`/competences/${skillId}/seances/${sessionId}/modifier`).set("Cookie", [authCookie]),
+      ];
+
+      for (const page of pages) {
+        expect(page.status).toBe(200);
+        // Doctype et langue
+        expect(page.text).toContain("<!DOCTYPE html>");
+        expect(page.text).toContain('<html lang="fr">');
+        // Liens CSS locaux
+        expect(page.text).toContain('href="/tokens.css"');
+        expect(page.text).toContain('href="/css/app.css"');
+
+        // Formulaires accessibles : chaque input doit avoir un label associé
+        const inputMatches = [...page.text.matchAll(/<input[^>]+id="([^"]+)"[^>]*>/g)];
+        for (const inputMatch of inputMatches) {
+          const inputId = inputMatch[1];
+          if (inputId && !inputMatch[0].includes('type="hidden"')) {
+            expect(page.text).toContain(`for="${inputId}"`);
+          }
+        }
+      }
+
+      // Vérifier les attributs d'accessibilité de la jauge sur la fiche détaillée
+      expect(detailRes.text).toContain('role="progressbar"');
+      expect(detailRes.text).toContain('aria-valuenow="1.5"');
+      expect(detailRes.text).toContain('aria-valuemin="0"');
+      expect(detailRes.text).toContain('aria-valuemax="20"');
+      expect(detailRes.text).toContain('aria-label="Progression vers 20 heures"');
+    });
   });
 });

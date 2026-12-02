@@ -46,6 +46,7 @@ export function renderLayout(options: LayoutOptions): string {
   const navItems = isConnected
     ? `<ul class="nav-list">
           <li><a href="/" class="nav-link">Accueil</a></li>
+          <li><a href="/competences" class="nav-link">Compétences</a></li>
           <li><a href="/compte" class="nav-link">Compte</a></li>
           <li>
             <form method="POST" action="/deconnexion" class="nav-logout-form">

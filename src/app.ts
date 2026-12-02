@@ -5,6 +5,24 @@ import { renderNotFoundPage, type ErrorResponse } from "./views/not-found.js";
 import { renderRegisterPage } from "./views/register.js";
 import { renderLoginPage } from "./views/login.js";
 import { renderAccountPage } from "./views/account.js";
+import { renderSkillListPage } from "./views/skills/list.js";
+import { renderSkillFormPage } from "./views/skills/form.js";
+import { renderSkillDetailPage } from "./views/skills/detail.js";
+import { renderSessionFormPage } from "./views/skills/session-form.js";
+import { renderDeleteConfirmPage } from "./views/skills/delete-confirm.js";
+import {
+  listUserSkillsService,
+  createSkillService,
+  getSkillDetailService,
+  getSkillForEditService,
+  updateSkillService,
+  getSkillForDeleteService,
+  deleteSkillService,
+  addPracticeSessionService,
+  getPracticeSessionForEditService,
+  updatePracticeSessionService,
+  deletePracticeSessionService,
+} from "./services/skills.js";
 import { sessionMiddleware, setSessionCookie, clearSessionCookie } from "./middlewares/session.js";
 import { csrfMiddleware } from "./middlewares/csrf.js";
 import { authGuard } from "./middlewares/auth-guard.js";
@@ -70,6 +88,9 @@ export function createApp(): Express {
 
   // Middleware de session persistante adossé à SQLite
   app.use(sessionMiddleware);
+
+  // Garde d'authentification pour toutes les routes /competences (FR-002, contracts/http-api.md)
+  app.use("/competences", authGuard);
 
   // Middleware de protection anti-CSRF
   app.use(csrfMiddleware);
@@ -198,6 +219,414 @@ export function createApp(): Express {
       })
     );
   });
+
+  // Liste des compétences de l'utilisateur connecté (US1 - FR-005)
+  app.get("/competences", authGuard, (req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    const skills = listUserSkillsService(req.currentUser!.id);
+    res.status(200).send(
+      renderSkillListPage({
+        skills,
+        currentUser: { email: req.currentUser!.email },
+        csrfToken: req.userSession?.csrfToken,
+      })
+    );
+  });
+
+  // Formulaire de création d'une nouvelle compétence (US1 - FR-003)
+  app.get("/competences/nouvelle", authGuard, (req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    res.status(200).send(
+      renderSkillFormPage({
+        csrfToken: req.userSession?.csrfToken ?? "",
+        currentUser: { email: req.currentUser!.email },
+      })
+    );
+  });
+
+  // Traitement de création d'une compétence (US1 - FR-003, FR-004)
+  app.post("/competences", authGuard, (req: Request, res: Response) => {
+    const result = createSkillService(req.currentUser!.id, req.body);
+
+    if (!result.success) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+
+      res.status(422).send(
+        renderSkillFormPage({
+          values: result.values,
+          errors: result.errors,
+          csrfToken: req.userSession?.csrfToken ?? "",
+          currentUser: { email: req.currentUser!.email },
+        })
+      );
+      return;
+    }
+
+    res.redirect(303, `/competences/${result.skill.id}`);
+  });
+
+  // Fiche détaillée d'une compétence (US1 - FR-005, FR-007)
+  app.get("/competences/:id", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const data = getSkillDetailService(skillId, req.currentUser!.id);
+
+    if (!data) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    res.status(200).send(
+      renderSkillDetailPage({
+        skill: data.skill,
+        progress: data.progress,
+        sessions: data.sessions,
+        currentUser: { email: req.currentUser!.email },
+        csrfToken: req.userSession?.csrfToken ?? "",
+      })
+    );
+  });
+
+  // Formulaire de modification d'une compétence (US5 - FR-015)
+  app.get("/competences/:id/modifier", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const skill = getSkillForEditService(skillId, req.currentUser!.id);
+
+    if (!skill) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    res.status(200).send(
+      renderSkillFormPage({
+        isEdit: true,
+        skillId: skill.id,
+        values: {
+          name: skill.name,
+          description: skill.description,
+        },
+        currentUser: { email: req.currentUser!.email },
+        csrfToken: req.userSession?.csrfToken ?? "",
+      })
+    );
+  });
+
+  // Traitement de modification d'une compétence (US5 - FR-015)
+  app.post("/competences/:id/modifier", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const result = updateSkillService(skillId, req.currentUser!.id, req.body);
+
+    if (result.notFound) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    if (!result.success) {
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+
+      res.status(422).send(
+        renderSkillFormPage({
+          isEdit: true,
+          skillId,
+          values: result.values,
+          errors: result.errors,
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken ?? "",
+        })
+      );
+      return;
+    }
+
+    res.redirect(303, `/competences/${skillId}`);
+  });
+
+  // Écran intermédiaire de confirmation de suppression (US5 - FR-016)
+  app.get("/competences/:id/supprimer", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const deleteData = getSkillForDeleteService(skillId, req.currentUser!.id);
+
+    if (!deleteData) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    res.status(200).send(
+      renderDeleteConfirmPage({
+        skill: deleteData.skill,
+        sessionCount: deleteData.sessionCount,
+        currentUser: { email: req.currentUser!.email },
+        csrfToken: req.userSession?.csrfToken ?? "",
+      })
+    );
+  });
+
+  // Traitement définitif de suppression (US5 - FR-017)
+  app.post("/competences/:id/supprimer", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const success = deleteSkillService(skillId, req.currentUser!.id);
+
+    if (!success) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    res.redirect(303, "/competences");
+  });
+
+  // Consignation d'une séance de pratique (US2 - FR-008, FR-009)
+  app.post("/competences/:id/seances", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const result = addPracticeSessionService(skillId, req.currentUser!.id, req.body);
+
+    if (result.notFound) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    if (!result.success) {
+      const data = getSkillDetailService(skillId, req.currentUser!.id);
+      if (!data) {
+        res.status(404).redirect("/competences");
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+
+      res.status(422).send(
+        renderSkillDetailPage({
+          skill: data.skill,
+          progress: data.progress,
+          sessions: data.sessions,
+          formValues: result.values,
+          formErrors: result.errors,
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken ?? "",
+        })
+      );
+      return;
+    }
+
+    res.redirect(303, `/competences/${skillId}`);
+  });
+
+  // Formulaire d'édition d'une séance (US2 - FR-012)
+  app.get(
+    "/competences/:id/seances/:sessionId/modifier",
+    authGuard,
+    (req: Request, res: Response) => {
+      const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+      const sessionId = Array.isArray(req.params.sessionId)
+        ? req.params.sessionId[0] ?? ""
+        : req.params.sessionId ?? "";
+
+      const editData = getPracticeSessionForEditService(skillId, sessionId, req.currentUser!.id);
+
+      if (!editData) {
+        if (req.accepts(["html", "json"]) === "json") {
+          res.status(404).json({ error: "Ressource non trouvée" });
+          return;
+        }
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.status(404).send(
+          renderNotFoundPage({
+            currentUser: { email: req.currentUser!.email },
+            csrfToken: req.userSession?.csrfToken,
+          })
+        );
+        return;
+      }
+
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+
+      res.status(200).send(
+        renderSessionFormPage({
+          skill: editData.skill,
+          session: editData.session,
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken ?? "",
+        })
+      );
+    }
+  );
+
+  // Traitement de modification d'une séance (US2 - FR-012)
+  app.post(
+    "/competences/:id/seances/:sessionId/modifier",
+    authGuard,
+    (req: Request, res: Response) => {
+      const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+      const sessionId = Array.isArray(req.params.sessionId)
+        ? req.params.sessionId[0] ?? ""
+        : req.params.sessionId ?? "";
+
+      const result = updatePracticeSessionService(
+        skillId,
+        sessionId,
+        req.currentUser!.id,
+        req.body
+      );
+
+      if (result.notFound) {
+        if (req.accepts(["html", "json"]) === "json") {
+          res.status(404).json({ error: "Ressource non trouvée" });
+          return;
+        }
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.status(404).send(
+          renderNotFoundPage({
+            currentUser: { email: req.currentUser!.email },
+            csrfToken: req.userSession?.csrfToken,
+          })
+        );
+        return;
+      }
+
+      if (!result.success) {
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        res.setHeader("Pragma", "no-cache");
+        res.setHeader("Expires", "0");
+
+        res.status(422).send(
+          renderSessionFormPage({
+            skill: result.skill,
+            session: result.session,
+            values: result.values,
+            errors: result.errors,
+            currentUser: { email: req.currentUser!.email },
+            csrfToken: req.userSession?.csrfToken ?? "",
+          })
+        );
+        return;
+      }
+
+      res.redirect(303, `/competences/${skillId}`);
+    }
+  );
+
+  // Suppression d'une séance (US2 - FR-013)
+  app.post(
+    "/competences/:id/seances/:sessionId/supprimer",
+    authGuard,
+    (req: Request, res: Response) => {
+      const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+      const sessionId = Array.isArray(req.params.sessionId)
+        ? req.params.sessionId[0] ?? ""
+        : req.params.sessionId ?? "";
+
+      const success = deletePracticeSessionService(skillId, sessionId, req.currentUser!.id);
+
+      if (!success) {
+        if (req.accepts(["html", "json"]) === "json") {
+          res.status(404).json({ error: "Ressource non trouvée" });
+          return;
+        }
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.status(404).send(
+          renderNotFoundPage({
+            currentUser: { email: req.currentUser!.email },
+            csrfToken: req.userSession?.csrfToken,
+          })
+        );
+        return;
+      }
+
+      res.redirect(303, `/competences/${skillId}`);
+    }
+  );
 
   // Sonde de santé opérationnelle (User Story 2 - FR-004)
   app.get("/health", (_req: Request, res: Response<HealthResponse>) => {
