@@ -1,21 +1,15 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-- Version change: Uninitialized (template) -> 1.0.0
+- Version change: 1.0.0 -> 1.1.0
 - List of modified principles:
-  * [PRINCIPLE_1_NAME] -> I. Simplicité et Frugalité (KISS, YAGNI, Dépendances Justifiées)
-  * [PRINCIPLE_2_NAME] -> II. Tests Automatisés Obligatoires (NON-NÉGOCIABLE)
-  * [PRINCIPLE_3_NAME] -> III. Rendu Serveur & Amélioration Progressive (SSR-First)
-  * [PRINCIPLE_4_NAME] -> IV. Sécurité Défensive & Protection des Données (Security by Design)
-  * [PRINCIPLE_5_NAME] -> V. Accessibilité Universelle & Standardisation Temporelle
-  * [Added Principle] -> VI. Code Lisible & Documentation du « Pourquoi »
+  * [Added Principle] -> VII. Direction Artistique & Système de Design
 - Added sections:
-  * Stack Technique & Contraintes d'Architecture (remplace [SECTION_2_NAME])
-  * Workflow de Développement & Portes de Qualité (remplace [SECTION_3_NAME])
+  * Aucune (ajout du principe VII sous Core Principles et ajout de la porte de revue design)
 - Removed sections:
-  * Aucun (tous les blocs du template ont été concrétisés)
+  * Aucune
 - Follow-up TODOs:
-  * Aucun (toutes les valeurs requises ont été définies sans placeholder différé)
+  * Aucun
 -->
 
 # 20H-FLE Constitution
@@ -62,6 +56,15 @@ SYNC IMPACT REPORT
 - Les commentaires de code DOIVENT expliquer le « pourquoi » (raisons métier, contraintes techniques, choix d'architecture sous-jacents) plutôt que de paraphraser le « comment » déjà évident dans la syntaxe.
 - *Raison d'être* : Favoriser la maintenabilité, l'apprentissage continu et la collaboration sans ambiguïté sur les intentions du code.
 
+### VII. Direction Artistique & Système de Design
+- L'interface DOIT suivre scrupuleusement la direction artistique du dépôt formalisée dans `design/DESIGN.md` (règles et principes) et `design/tokens.css` (source unique de vérité pour les couleurs, polices et espacements).
+- Aucune couleur, police ni espacement NE DOIT être codé en dur en dehors de `design/tokens.css` ; l'utilisation des variables CSS définies dans les tokens est obligatoire.
+- Les polices de caractères DOIVENT être auto-hébergées localement (aucun CDN ni requête vers un domaine externe).
+- Palette et hiérarchie visuelle : le crème domine, l'orange reste rare (réservé aux boutons d'action principale, barres de progression ou points d'état) et NE DOIT JAMAIS être utilisé comme couleur de texte.
+- Les transitions et animations DOIVENT impérativement respecter la préférence utilisateur `prefers-reduced-motion` (neutralisation de la durée des transitions).
+- Toute évolution ou extension de la direction artistique EXIGE une validation explicite et documentée avant intégration.
+- *Raison d'être* : Préserver l'identité visuelle épurée (« Less interface. More focus. »), assurer la robustesse technique sans dépendances réseau externes, et garantir le confort d'usage ainsi que l'accessibilité cognitive et motrice.
+
 ## Stack Technique & Contraintes d'Architecture
 
 - **Environnement d'exécution** : Node.js version 20 LTS (garantie via `.nvmrc` et `engines` dans `package.json`).
@@ -69,7 +72,7 @@ SYNC IMPACT REPORT
 - **Serveur web** : Express avec moteur de rendu côté serveur (SSR).
 - **Persistance** : SQLite local avec accès typé, fichiers de base exclus de Git.
 - **Tests** : Vitest pour les tests unitaires et d'intégration métier ; Supertest pour les tests d'intégration des routes HTTP.
-- **Client Web** : Script TypeScript unique compilé statiquement en local, aucun framework (Vanilla DOM pur), aucun CDN externe.
+- **Client Web & Style** : Script TypeScript unique compilé statiquement en local, aucun framework (Vanilla DOM pur), aucun CDN externe. Styles fondés exclusivement sur `design/tokens.css` avec polices auto-hébergées.
 - **Gestion des configurations** : `.env` local pour l'exécution, `.env.example` versionné servant de contrat pour les variables d'environnement requises.
 
 ## Workflow de Développement & Portes de Qualité
@@ -81,6 +84,10 @@ SYNC IMPACT REPORT
 - **Revue d'accessibilité et de dégradation gracieuse** :
   - Validation du fonctionnement complet en navigation clavier.
   - Validation du fonctionnement du formulaire de saisie et de consultation avec JavaScript désactivé.
+- **Revue de conformité design** :
+  - Respect strict des tokens CSS de `design/tokens.css` (aucune valeur en dur).
+  - Respect des règles chromatiques (crème dominant, orange restreint et banni en couleur de texte).
+  - Respect de `prefers-reduced-motion` et polices auto-hébergées sans CDN.
 - **Revue de sécurité** : Vérification de la présence des protections CSRF, de la validation d'entrée et de l'absence totale de secrets ou de données personnelles en clair.
 
 ## Governance
@@ -94,4 +101,4 @@ SYNC IMPACT REPORT
     - **PATCH** : Clarifications rédactionnelles, corrections typographiques ou reformulations non sémantiques.
 - **Contrôle de conformité** : Chaque contribution ou revue de code DOIT explicitement vérifier la conformité avec les principes établis dans ce document. Toute dérogation technique DOIT être formellement documentée avec justification et plan de remédiation.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-23
+**Version**: 1.1.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-12-01

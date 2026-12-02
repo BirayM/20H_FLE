@@ -1,0 +1,44 @@
+/* Source unique des couleurs, polices et espacements (direction artistique validée). */
+:root {
+  /* Couleurs principales */
+  --creme: #F6F0E5;
+  --charbon: #282820;
+  --orange: #E47B49;
+  --sauge: #B2BD99;
+  --sable: #D5B58F;
+  /* Dérivés */
+  --charbon-doux: #5E5C52;
+  --brun-mascotte: #7A5236;
+  --brun-mascotte-fonce: #5A3A25;
+  /* Rôles */
+  --fond: var(--creme);
+  --texte: var(--charbon);
+  --texte-secondaire: var(--charbon-doux);
+  --accent: var(--orange);
+  --texte-sur-accent: var(--charbon);
+  --repos: var(--sauge);
+  --trait: var(--sable);
+  /* Typographie */
+  --police-interface: "Manrope", system-ui, sans-serif;
+  --police-chiffres: "JetBrains Mono", ui-monospace, monospace;
+  --taille-chrono-focus: clamp(96px, 15vw, 232px);
+  --taille-chrono-pause: 112px;
+  --taille-titre: 44px;
+  --taille-texte: 18px;
+  --taille-interface: 16px;
+  --taille-indication: 12px;
+  /* Espacements (base 8 px) */
+  --espace-1: 8px;
+  --espace-2: 16px;
+  --espace-3: 28px;
+  --espace-4: 40px;
+  --espace-5: 56px;
+  --espace-6: 72px;
+  /* Formes et mouvement */
+  --rayon-bouton: 4px;
+  --duree-transition: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duree-transition: 0ms; }
+}
