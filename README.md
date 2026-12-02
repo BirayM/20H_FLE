@@ -95,6 +95,26 @@ npm start
 
 ## Points d'Accès HTTP
 
+### Pages Publiques et Authentification
 - `GET /` : Page d'accueil servie en HTML5 côté serveur avec attribut `lang="fr"` et titre « 20H-FLE ».
 - `GET /health` : Sonde de santé répondant `200 OK` avec `{ "status": "ok" }` et en-tête `Cache-Control: no-cache, no-store, must-revalidate`.
-- Gestionnaire 404 : Intercepte toute route inexistante ou méthode non gérée (ex: `POST /`, `GET /inconnu`). Répond en JSON si `Accept: application/json`, ou en HTML sécurisé par défaut sans divulgation de traces techniques.
+- `GET /inscription`, `POST /inscription` : Création de compte apprenant.
+- `GET /connexion`, `POST /connexion` : Authentification et ouverture de session.
+- `POST /deconnexion` : Déconnexion sécurisée.
+- `GET /compte` : Tableau de bord de l'apprenant connecté.
+
+### Compétences, Séances et Progression (Feature 004)
+- `GET /competences` : Liste des compétences de l'utilisateur avec jauges de progression vers 20h et badges acquis.
+- `GET /competences/nouvelle` : Formulaire de création d'une nouvelle compétence d'apprentissage.
+- `POST /competences` : Création d'une compétence (nom requis de 1 à 120 car., description jusqu'à 1000 car.).
+- `GET /competences/:id` : Fiche détaillée d'une compétence, chiffres JetBrains Mono, jauge de progression vers 20h (1200 min), célébration avec la mascotte officielle pour les 20h atteintes, formulaire d'ajout rapide de séance et historique chronologique.
+- `GET /competences/:id/modifier` : Formulaire de modification de l'intitulé et de la description d'une compétence.
+- `POST /competences/:id/modifier` : Mise à jour des informations de la compétence.
+- `GET /competences/:id/supprimer` : Écran intermédiaire de confirmation de suppression (SSR pur sans JavaScript) affichant le nombre de séances qui seront détruites.
+- `POST /competences/:id/supprimer` : Suppression définitive de la compétence et de ses séances et badge en cascade SQLite.
+- `POST /competences/:id/seances` : Consignation manuelle d'une séance de pratique (durée en heures et minutes, date UTC non future >= 2020-01-01, notes facultatives).
+- `GET /competences/:id/seances/:sessionId/modifier` : Formulaire de modification et suppression d'une séance existante.
+- `POST /competences/:id/seances/:sessionId/modifier` : Enregistrement des modifications d'une séance.
+- `POST /competences/:id/seances/:sessionId/supprimer` : Retrait définitif d'une séance (le badge 20h reste définitivement acquis si déjà débloqué).
+
+- Gestionnaire 404 : Intercepte toute route inexistante ou méthode non gérée (ex: `POST /`, `GET /inconnu`). Répond en JSON si `Accept: application/json`, ou en HTML sécurisé par défaut sans divulgation de traces techniques. Toutes les compétences et séances d'autrui répondent également par une 404 stricte afin de garantir une étanchéité absolue des données.

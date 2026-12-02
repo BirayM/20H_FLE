@@ -78,4 +78,79 @@ describe("Base de données SQLite (src/db/client.ts & src/db/schema.ts)", () => 
     const sessionAfter = db.prepare("SELECT * FROM sessions WHERE id = ?").get("session-1");
     expect(sessionAfter).toBeUndefined();
   });
+
+  it("crée les tables skills, practice_sessions et badges avec leurs index", () => {
+    const db = getDatabase();
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;")
+      .all() as { name: string }[];
+    const tableNames = tables.map((t) => t.name);
+
+    expect(tableNames).toContain("skills");
+    expect(tableNames).toContain("practice_sessions");
+    expect(tableNames).toContain("badges");
+
+    const indices = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='index';")
+      .all() as { name: string }[];
+    const indexNames = indices.map((i) => i.name);
+
+    expect(indexNames).toContain("idx_skills_user_id");
+    expect(indexNames).toContain("idx_practice_sessions_skill_id");
+    expect(indexNames).toContain("idx_practice_sessions_date");
+    expect(indexNames).toContain("idx_badges_skill_id");
+  });
+
+  it("garantit l'unicité stricte de skill_id sur la table badges", () => {
+    const db = getDatabase();
+    const now = new Date().toISOString();
+    db.prepare(
+      "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+    ).run("user-badge-1", "badge@example.com", "salt:hash", now, now);
+
+    db.prepare(
+      "INSERT INTO skills (id, user_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run("skill-badge-1", "user-badge-1", "Vocabulaire", "Description", now, now);
+
+    const insertBadge = db.prepare(
+      "INSERT INTO badges (id, skill_id, unlocked_at, created_at) VALUES (?, ?, ?, ?)"
+    );
+
+    insertBadge.run("badge-1", "skill-badge-1", now, now);
+
+    expect(() => {
+      insertBadge.run("badge-2", "skill-badge-1", now, now);
+    }).toThrow();
+  });
+
+  it("applique ON DELETE CASCADE sur skills, practice_sessions et badges", () => {
+    const db = getDatabase();
+    const now = new Date().toISOString();
+    db.prepare(
+      "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+    ).run("user-cascade-skill", "skill_cascade@example.com", "salt:hash", now, now);
+
+    db.prepare(
+      "INSERT INTO skills (id, user_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run("skill-1", "user-cascade-skill", "Grammaire", null, now, now);
+
+    db.prepare(
+      "INSERT INTO practice_sessions (id, skill_id, duration_minutes, session_date, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    ).run("session-p1", "skill-1", 60, "2026-12-01", "Exercices", now, now);
+
+    db.prepare(
+      "INSERT INTO badges (id, skill_id, unlocked_at, created_at) VALUES (?, ?, ?, ?)"
+    ).run("badge-1", "skill-1", now, now);
+
+    expect(db.prepare("SELECT * FROM skills WHERE id = ?").get("skill-1")).toBeDefined();
+    expect(db.prepare("SELECT * FROM practice_sessions WHERE id = ?").get("session-p1")).toBeDefined();
+    expect(db.prepare("SELECT * FROM badges WHERE id = ?").get("badge-1")).toBeDefined();
+
+    // Suppression de l'utilisateur -> cascade sur skills, practice_sessions et badges
+    db.prepare("DELETE FROM users WHERE id = ?").run("user-cascade-skill");
+
+    expect(db.prepare("SELECT * FROM skills WHERE id = ?").get("skill-1")).toBeUndefined();
+    expect(db.prepare("SELECT * FROM practice_sessions WHERE id = ?").get("session-p1")).toBeUndefined();
+    expect(db.prepare("SELECT * FROM badges WHERE id = ?").get("badge-1")).toBeUndefined();
+  });
 });
