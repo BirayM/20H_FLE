@@ -1,6 +1,13 @@
+export interface LayoutUserContext {
+  readonly email: string;
+}
+
 export interface LayoutOptions {
   readonly title: string;
   readonly content: string;
+  readonly currentUser?: LayoutUserContext | null;
+  readonly csrfToken?: string;
+  readonly lang?: "fr";
 }
 
 /**
@@ -12,26 +19,74 @@ export function escapeHtml(unsafe: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/'/g, "&#" + "039;");
+}
+
+function wrapMain(content: string): string {
+  const trimmed = content.trim();
+  if (trimmed.startsWith("<main")) {
+    return trimmed.replace(/^<main[^>]*>/, '<main class="site-main">');
+  }
+  return `<main class="site-main">\n      ${content}\n    </main>`;
 }
 
 /**
  * Gabarit partagé HTML5 accessible (lang="fr") sans aucun framework (Principe III).
+ * Respecte scrupuleusement la direction artistique et l'en-tête de navigation unifié.
  */
 export function renderLayout(options: LayoutOptions): string {
-  const pageTitle = options.title.endsWith("20H-FLE")
-    ? options.title
-    : `${options.title} - 20H-FLE`;
+  const sanitizedTitle = escapeHtml(options.title);
+  const pageTitle = sanitizedTitle.endsWith("20H-FLE")
+    ? sanitizedTitle
+    : `${sanitizedTitle} - 20H-FLE`;
+
+  const lang = options.lang ?? "fr";
+
+  const isConnected = Boolean(options.currentUser);
+  const navItems = isConnected
+    ? `<ul class="nav-list">
+          <li><a href="/" class="nav-link">Accueil</a></li>
+          <li><a href="/compte" class="nav-link">Compte</a></li>
+          <li>
+            <form method="POST" action="/deconnexion" class="nav-logout-form">
+              <input type="hidden" name="_csrf" value="${escapeHtml(options.csrfToken ?? "")}">
+              <button type="submit" class="btn btn-secondary nav-logout-btn">Se déconnecter</button>
+            </form>
+          </li>
+        </ul>`
+    : `<ul class="nav-list">
+          <li><a href="/" class="nav-link">Accueil</a></li>
+          <li><a href="/inscription" class="nav-link">S'inscrire</a></li>
+          <li><a href="/connexion" class="nav-link">Se connecter</a></li>
+        </ul>`;
+
+  const mainContent = wrapMain(options.content);
 
   return `<!DOCTYPE html>
-<html lang="fr">
+<html lang="${lang}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${escapeHtml(pageTitle)}</title>
+    <title>${pageTitle}</title>
+    <link rel="stylesheet" href="/tokens.css">
+    <link rel="stylesheet" href="/css/app.css">
   </head>
   <body>
-    ${options.content}
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="/" class="site-brand">20H-FLE</a>
+        <nav class="site-nav" aria-label="Navigation principale">
+          ${navItems}
+        </nav>
+      </div>
+    </header>
+
+    ${mainContent}
+
+    <footer class="site-footer">
+      <hr class="separator">
+      <p class="footer-note">20H-FLE &mdash; Pratique autonome du français.</p>
+    </footer>
   </body>
 </html>
 `;

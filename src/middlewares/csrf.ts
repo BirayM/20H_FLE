@@ -37,7 +37,12 @@ export function csrfMiddleware(req: Request, res: Response, next: NextFunction):
     submittedToken.length !== expectedToken.length
   ) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.status(403).send(renderForbiddenPage());
+    res.status(403).send(
+      renderForbiddenPage({
+        currentUser: req.currentUser ? { email: req.currentUser.email } : null,
+        csrfToken: req.userSession?.csrfToken,
+      })
+    );
     return;
   }
 
@@ -46,7 +51,12 @@ export function csrfMiddleware(req: Request, res: Response, next: NextFunction):
 
   if (!crypto.timingSafeEqual(expectedBuffer, submittedBuffer)) {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.status(403).send(renderForbiddenPage());
+    res.status(403).send(
+      renderForbiddenPage({
+        currentUser: req.currentUser ? { email: req.currentUser.email } : null,
+        csrfToken: req.userSession?.csrfToken,
+      })
+    );
     return;
   }
 

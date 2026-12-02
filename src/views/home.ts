@@ -1,5 +1,4 @@
-import { renderCsrfInput } from "./common/csrf.js";
-import { escapeHtml } from "./common/layout.js";
+import { escapeHtml, renderLayout } from "./common/layout.js";
 
 export interface HomeViewModel {
   readonly lang?: "fr";
@@ -25,7 +24,8 @@ export const defaultHomeModel: HomeViewModel = {
 /**
  * Génère le document HTML5 valide de la page d'accueil en rendu côté serveur (SSR).
  * Garanti 100% sans JavaScript client (Principe III).
- * Affiche l'état connecté ou les liens d'accès (FR-006).
+ * Affiche l'état connecté ou les boutons d'appel à l'action sobrement (FR-006, US3).
+ * Délègue son rendu à renderLayout.
  */
 export function renderHomePage(model: HomeViewModel = defaultHomeModel): string {
   const lang = model.lang ?? "fr";
@@ -33,45 +33,31 @@ export function renderHomePage(model: HomeViewModel = defaultHomeModel): string 
   const heading = model.heading ?? "20H-FLE";
   const description = model.description ?? "Socle du projet 20H-FLE.";
 
-  let authSection = "";
+  let bodyContent = "";
   if (model.currentUser) {
     const userEmail = escapeHtml(model.currentUser.email);
-    const csrfHtml = model.csrfToken ? renderCsrfInput(model.csrfToken) : "";
-    authSection = `
-      <section aria-label="Espace utilisateur">
-        <p>Connecté en tant que ${userEmail}</p>
-        <p><a href="/compte">Mon compte</a></p>
-        <form method="POST" action="/deconnexion">
-          ${csrfHtml}
-          <button type="submit">Se déconnecter</button>
-        </form>
-      </section>
+    bodyContent = `
+      <h1>${escapeHtml(heading)}</h1>
+      <p>Bonjour ${userEmail}</p>
+      <p>Connecté en tant que ${userEmail}</p>
+      <p><a href="/compte" class="btn btn-primary">Mon espace apprenant</a></p>
     `;
   } else {
-    authSection = `
-      <nav aria-label="Authentification">
-        <ul>
-          <li><a href="/inscription">S'inscrire</a></li>
-          <li><a href="/connexion">Se connecter</a></li>
-        </ul>
-      </nav>
+    bodyContent = `
+      <h1>${escapeHtml(heading)}</h1>
+      <p>${escapeHtml(description)}</p>
+      <div class="home-actions">
+        <a href="/inscription" class="btn btn-primary">Commencer les 20 heures</a>
+        <a href="/connexion" class="btn btn-secondary">J'ai déjà un compte</a>
+      </div>
     `;
   }
 
-  return `<!DOCTYPE html>
-<html lang="${lang}">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${escapeHtml(title)}</title>
-  </head>
-  <body>
-    <main>
-      <h1>${escapeHtml(heading)}</h1>
-      <p>${escapeHtml(description)}</p>
-      ${authSection}
-    </main>
-  </body>
-</html>
-`;
+  return renderLayout({
+    title,
+    content: bodyContent,
+    currentUser: model.currentUser,
+    csrfToken: model.csrfToken,
+    lang,
+  });
 }
