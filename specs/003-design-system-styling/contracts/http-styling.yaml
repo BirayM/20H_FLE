@@ -1,0 +1,204 @@
+openapi: 3.1.0
+info:
+  title: 20H-FLE Design System & Styling API
+  version: 0.1.0
+  description: >-
+    Spécification OpenAPI des routes statiques de design (feuilles de styles et
+    polices auto-hébergées) et contrats de gabarit HTML5 de la feature 003-design-system-styling.
+servers:
+  - url: http://localhost:3000
+    description: Serveur de développement local
+paths:
+  /tokens.css:
+    get:
+      summary: Source unique des jetons de design CSS
+      description: >-
+        Renvoie la feuille de style immuable déclarant l'ensemble des variables CSS :root.
+        Unique fichier autorisé à contenir des définitions de couleurs hexadécimales.
+      responses:
+        '200':
+          description: Fichier CSS des jetons servi avec succès.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/css; charset=utf-8
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=3600
+          content:
+            text/css:
+              schema:
+                type: string
+
+  /css/app.css:
+    get:
+      summary: Feuille de style applicative globale
+      description: >-
+        Renvoie les règles de mise en page, déclarations @font-face locales, composants boutons
+        et formulaires. Zéro valeur hexadécimale, zéro domaine externe.
+      responses:
+        '200':
+          description: Feuille de style applicative servie avec succès.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/css; charset=utf-8
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=3600
+          content:
+            text/css:
+              schema:
+                type: string
+
+  /fonts/manrope-latin-400-normal.woff2:
+    get:
+      summary: Police Manrope Régulière (400)
+      description: Fichier binaire WOFF2 auto-hébergé sous licence libre SIL OFL.
+      responses:
+        '200':
+          description: Fichier de police servi.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: font/woff2
+            Cache-Control:
+              schema:
+                type: string
+                example: public, max-age=31536000, immutable
+          content:
+            font/woff2:
+              schema:
+                type: string
+                format: binary
+
+  /fonts/manrope-latin-600-normal.woff2:
+    get:
+      summary: Police Manrope Demi-Gras (600)
+      description: Fichier binaire WOFF2 auto-hébergé sous licence libre SIL OFL.
+      responses:
+        '200':
+          description: Fichier de police servi.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: font/woff2
+          content:
+            font/woff2:
+              schema:
+                type: string
+                format: binary
+
+  /fonts/manrope-latin-800-normal.woff2:
+    get:
+      summary: Police Manrope Gras (800)
+      description: Fichier binaire WOFF2 auto-hébergé sous licence libre SIL OFL.
+      responses:
+        '200':
+          description: Fichier de police servi.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: font/woff2
+          content:
+            font/woff2:
+              schema:
+                type: string
+                format: binary
+
+  /fonts/jetbrains-mono-latin-300-normal.woff2:
+    get:
+      summary: Police JetBrains Mono Light (300/400)
+      description: Fichier binaire WOFF2 auto-hébergé sous licence libre SIL OFL pour les durées et chronomètres.
+      responses:
+        '200':
+          description: Fichier de police servi.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: font/woff2
+          content:
+            font/woff2:
+              schema:
+                type: string
+                format: binary
+
+  /:
+    get:
+      summary: Page d'accueil avec habillage et gabarit commun
+      description: Rendu SSR avec en-tête sobre, mot-symbole et navigation selon session.
+      responses:
+        '200':
+          description: Document HTML5 complet conforme à la charte.
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/html; charset=utf-8
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /inscription:
+    get:
+      summary: Formulaire d'inscription accessible stylé
+      responses:
+        '200':
+          description: Document HTML5 avec formulaire accessible (labels explicites, bouton principal orange).
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      summary: Traitement de l'inscription
+      responses:
+        '303':
+          description: Redirection en cas de succès.
+        '422':
+          description: Document HTML5 avec erreurs accessibles (role="alert", aria-describedby).
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /connexion:
+    get:
+      summary: Formulaire de connexion accessible stylé
+      responses:
+        '200':
+          description: Document HTML5 avec formulaire de connexion.
+          content:
+            text/html:
+              schema:
+                type: string
+    post:
+      summary: Traitement de la connexion
+      responses:
+        '303':
+          description: Redirection en cas de succès.
+        '422':
+          description: Document HTML5 avec message d'erreur d'authentification lisible.
+          content:
+            text/html:
+              schema:
+                type: string
+
+  /compte:
+    get:
+      summary: Espace personnel apprenant stylé
+      responses:
+        '200':
+          description: Document HTML5 présentant l'e-mail et la date sans carte fermée ni ombre.
+          content:
+            text/html:
+              schema:
+                type: string
