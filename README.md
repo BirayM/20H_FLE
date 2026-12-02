@@ -77,9 +77,17 @@ Vérifie l'absence de toute erreur de compilation ou de typage sur l'ensemble du
 npm run typecheck
 ```
 
+### Compilation du Client Web (Vanilla TypeScript)
+
+Compile le script client unique du minuteur Focus (`src/client/focus-timer.ts`) vers `public/js/focus-timer.js` sans aucun framework :
+
+```bash
+npm run build:client
+```
+
 ### Compilation de Production
 
-Compile l'application TypeScript dans le dossier `dist/` en excluant strictement les fichiers de tests :
+Compile le script client puis l'application TypeScript serveur dans le dossier `dist/` :
 
 ```bash
 npm run build
@@ -107,7 +115,7 @@ npm start
 - `GET /competences` : Liste des compétences de l'utilisateur avec jauges de progression vers 20h et badges acquis.
 - `GET /competences/nouvelle` : Formulaire de création d'une nouvelle compétence d'apprentissage.
 - `POST /competences` : Création d'une compétence (nom requis de 1 à 120 car., description jusqu'à 1000 car.).
-- `GET /competences/:id` : Fiche détaillée d'une compétence, chiffres JetBrains Mono, jauge de progression vers 20h (1200 min), célébration avec la mascotte officielle pour les 20h atteintes, formulaire d'ajout rapide de séance et historique chronologique.
+- `GET /competences/:id` : Fiche détaillée d'une compétence, chiffres JetBrains Mono, jauge de progression vers 20h (1200 min / 72 000s), bouton d'accès au minuteur Focus, formulaire d'ajout rapide de séance et historique chronologique.
 - `GET /competences/:id/modifier` : Formulaire de modification de l'intitulé et de la description d'une compétence.
 - `POST /competences/:id/modifier` : Mise à jour des informations de la compétence.
 - `GET /competences/:id/supprimer` : Écran intermédiaire de confirmation de suppression (SSR pur sans JavaScript) affichant le nombre de séances qui seront détruites.
@@ -116,5 +124,18 @@ npm start
 - `GET /competences/:id/seances/:sessionId/modifier` : Formulaire de modification et suppression d'une séance existante.
 - `POST /competences/:id/seances/:sessionId/modifier` : Enregistrement des modifications d'une séance.
 - `POST /competences/:id/seances/:sessionId/supprimer` : Retrait définitif d'une séance (le badge 20h reste définitivement acquis si déjà débloqué).
+
+### Minuteur Focus Plein Écran, Écran Break et Enregistrement (Feature 005)
+- `GET /competences/:id/focus` : Espace immersif plein écran (100vw × 100dvh) sans barres globales de navigation :
+  - **Écran Focus** : Chronomètre monumental calibré en JetBrains Mono Light, affichage sans dérive (`Date.now()`), boutons Pause/Reprendre, Prendre une pause et Terminer.
+  - **Mode Deep Focus** : Bascule épurée via touche `D` ou bouton dédié ; masque les éléments secondaires sans risque de sortie au survol curseur ; touche `Échap` pour restaurer l'affichage.
+  - **Écran Break** : Pause structurée asymétrique (60% crème / 40% vert sauge) avec chronomètre de repos dédié et mascotte apaisante `sommeil.svg` sur socle sable (sanctuarisation stricte du temps de repos : 0s de pause n'est additionnée au cumul de travail).
+  - **Écran Review** : Bilan de séance complet (alerte si durée < 60s, stats de travail net et projection).
+  - **Raccourcis Clavier** : Touche `Espace` pour Pause/Reprendre (inhibée lors de la frappe dans un champ texte), touche `D` pour Deep Focus, `Échap` pour quitter.
+  - **Accessibilité & Résilience** : Restitution vocale polie via `#focus-announcer` (`aria-live="polite"`, `aria-atomic="true"`) restreinte aux bascules d'état (aucun spam à la seconde), chronomètres visuels `aria-hidden="true"`, actualisation continue du titre d'onglet `HH:MM:SS - [Compétence] | PAWSE`, synchronisation multi-onglets via `localStorage` sous `pawse_focus_${skillId}`, et secours `<noscript>` guidant vers la saisie manuelle.
+- `POST /competences/:id/focus/enregistrer` : Clôture et enregistrement définitif de la séance Focus :
+  - Idempotence absolue (100%) adossée à `client_session_id` (UUID v4 client) et index partiel unique SQLite `idx_practice_sessions_client_session_id`.
+  - Validation stricte de la durée (entre 60s et 86 400s).
+  - Attribution automatique et pérenne du badge des 20 heures dès que le cumul atteint 72 000 secondes.
 
 - Gestionnaire 404 : Intercepte toute route inexistante ou méthode non gérée (ex: `POST /`, `GET /inconnu`). Répond en JSON si `Accept: application/json`, ou en HTML sécurisé par défaut sans divulgation de traces techniques. Toutes les compétences et séances d'autrui répondent également par une 404 stricte afin de garantir une étanchéité absolue des données.

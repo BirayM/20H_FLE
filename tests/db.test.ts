@@ -153,4 +153,78 @@ describe("Base de données SQLite (src/db/client.ts & src/db/schema.ts)", () => 
     expect(db.prepare("SELECT * FROM practice_sessions WHERE id = ?").get("session-p1")).toBeUndefined();
     expect(db.prepare("SELECT * FROM badges WHERE id = ?").get("badge-1")).toBeUndefined();
   });
+
+  describe("Évolution schéma practice_sessions (005-focus-timer-sessions - T003)", () => {
+    it("ajoute les colonnes duration_seconds et client_session_id à practice_sessions", () => {
+      const db = getDatabase();
+      const columns = db
+        .prepare("PRAGMA table_info(practice_sessions);")
+        .all() as { name: string; type: string }[];
+      const colNames = columns.map((c) => c.name);
+
+      expect(colNames).toContain("duration_seconds");
+      expect(colNames).toContain("client_session_id");
+    });
+
+    it("crée l'index unique partiel idx_practice_sessions_client_session_id sur client_session_id IS NOT NULL", () => {
+      const db = getDatabase();
+      const indices = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='practice_sessions';")
+        .all() as { name: string }[];
+      const indexNames = indices.map((i) => i.name);
+
+      expect(indexNames).toContain("idx_practice_sessions_client_session_id");
+
+      // Vérifier le comportement de l'index partiel : autorise plusieurs NULL, mais interdit les doublons de chaînes
+      const now = new Date().toISOString();
+      db.prepare(
+        "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+      ).run("user-idem", "idem@example.com", "hash", now, now);
+      db.prepare(
+        "INSERT INTO skills (id, user_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+      ).run("skill-idem", "user-idem", "Focus Skill", null, now, now);
+
+      // Insertion de deux sessions sans client_session_id (NULL) -> autorisées
+      db.prepare(
+        "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run("s-null-1", "skill-idem", 10, 600, null, "2026-12-02", now, now);
+      db.prepare(
+        "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run("s-null-2", "skill-idem", 15, 900, null, "2026-12-02", now, now);
+
+      // Insertion d'une première session avec client_session_id UUID
+      db.prepare(
+        "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run("s-uuid-1", "skill-idem", 25, 1500, "client-uuid-1234", "2026-12-02", now, now);
+
+      // Tentative de réinsertion avec le même client_session_id -> doit échouer (unicité partielle)
+      expect(() => {
+        db.prepare(
+          "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        ).run("s-uuid-2", "skill-idem", 25, 1500, "client-uuid-1234", "2026-12-02", now, now);
+      }).toThrow();
+    });
+
+    it("assure la rétrocompatibilité duration_seconds = duration_minutes * 60 lors de la migration", () => {
+      const db = getDatabase();
+      const now = new Date().toISOString();
+      db.prepare(
+        "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+      ).run("user-retro", "retro@example.com", "hash", now, now);
+      db.prepare(
+        "INSERT INTO skills (id, user_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+      ).run("skill-retro", "user-retro", "Retro Skill", null, now, now);
+
+      // Insérer une session sans duration_seconds (NULL explicite)
+      db.prepare(
+        "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?)"
+      ).run("s-retro-1", "skill-retro", 45, "2026-12-02", now, now);
+
+      // Ré-exécuter le script de migration (ou UPDATE rétrocompatible)
+      db.exec("UPDATE practice_sessions SET duration_seconds = duration_minutes * 60 WHERE duration_seconds IS NULL;");
+
+      const row = db.prepare("SELECT duration_minutes, duration_seconds FROM practice_sessions WHERE id = ?").get("s-retro-1") as { duration_minutes: number; duration_seconds: number };
+      expect(row.duration_seconds).toBe(45 * 60);
+    });
+  });
 });

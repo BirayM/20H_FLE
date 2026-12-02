@@ -8,6 +8,7 @@ import { renderAccountPage } from "./views/account.js";
 import { renderSkillListPage } from "./views/skills/list.js";
 import { renderSkillFormPage } from "./views/skills/form.js";
 import { renderSkillDetailPage } from "./views/skills/detail.js";
+import { renderFocusView } from "./views/skills/focus.js";
 import { renderSessionFormPage } from "./views/skills/session-form.js";
 import { renderDeleteConfirmPage } from "./views/skills/delete-confirm.js";
 import {
@@ -19,10 +20,13 @@ import {
   getSkillForDeleteService,
   deleteSkillService,
   addPracticeSessionService,
+  addFocusSessionService,
   getPracticeSessionForEditService,
   updatePracticeSessionService,
   deletePracticeSessionService,
+  calculateProgressDetailed,
 } from "./services/skills.js";
+import { sumPracticeSecondsBySkillId } from "./models/practice-session.js";
 import { sessionMiddleware, setSessionCookie, clearSessionCookie } from "./middlewares/session.js";
 import { csrfMiddleware } from "./middlewares/csrf.js";
 import { authGuard } from "./middlewares/auth-guard.js";
@@ -311,6 +315,86 @@ export function createApp(): Express {
       })
     );
   });
+
+  // Espace immersif de travail concentré plein écran (005-focus-timer-sessions - T013)
+  app.get("/competences/:id/focus", authGuard, (req: Request, res: Response) => {
+    const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+    const data = getSkillDetailService(skillId, req.currentUser!.id);
+
+    if (!data) {
+      if (req.accepts(["html", "json"]) === "json") {
+        res.status(404).json({ error: "Ressource non trouvée" });
+        return;
+      }
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(404).send(
+        renderNotFoundPage({
+          currentUser: { email: req.currentUser!.email },
+          csrfToken: req.userSession?.csrfToken,
+        })
+      );
+      return;
+    }
+
+    const totalSeconds = sumPracticeSecondsBySkillId(skillId);
+    const detailedProgress = calculateProgressDetailed(totalSeconds, data.progress.isBadgeUnlocked);
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+
+    res.status(200).send(
+      renderFocusView({
+        skill: {
+          id: data.skill.id,
+          name: data.skill.name,
+        },
+        csrfToken: req.userSession?.csrfToken ?? "",
+        progress: detailedProgress,
+      })
+    );
+  });
+
+  // Enregistrement définitif d'une séance Focus avec idempotence stricte (005-focus-timer-sessions - T026)
+  app.post(
+    "/competences/:id/focus/enregistrer",
+    authGuard,
+    (req: Request, res: Response) => {
+      const skillId = Array.isArray(req.params.id) ? req.params.id[0] ?? "" : req.params.id ?? "";
+      const result = addFocusSessionService(skillId, req.currentUser!.id, {
+        client_session_id: req.body?.client_session_id,
+        duration_seconds: req.body?.duration_seconds,
+        notes: req.body?.notes,
+      });
+
+      if (result.notFound) {
+        if (req.accepts(["html", "json"]) === "json") {
+          res.status(404).json({ error: "Ressource non trouvée" });
+          return;
+        }
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.status(404).send(
+          renderNotFoundPage({
+            currentUser: { email: req.currentUser!.email },
+            csrfToken: req.userSession?.csrfToken,
+          })
+        );
+        return;
+      }
+
+      if (!result.success) {
+        if (req.accepts(["html", "json"]) === "json") {
+          res.status(result.status).json({ error: result.error });
+          return;
+        }
+        res.status(result.status).send(result.error);
+        return;
+      }
+
+      res.redirect(303, `/competences/${skillId}`);
+    }
+  );
 
   // Formulaire de modification d'une compétence (US5 - FR-015)
   app.get("/competences/:id/modifier", authGuard, (req: Request, res: Response) => {
