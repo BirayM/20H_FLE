@@ -1,4 +1,5 @@
 import express, { type Express, type Request, type Response } from "express";
+import path from "node:path";
 import { renderHomePage } from "./views/home.js";
 import { renderNotFoundPage, type ErrorResponse } from "./views/not-found.js";
 import { renderRegisterPage } from "./views/register.js";
@@ -40,6 +41,29 @@ export function createApp(): Express {
 
   // Sécurité défensive : désactivation de l'en-tête X-Powered-By (Principe IV)
   app.disable("x-powered-by");
+
+  // Distribution des actifs statiques locaux (CSS applicatif, polices WOFF2)
+  app.use(
+    express.static(path.join(process.cwd(), "public"), {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith(".woff2")) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        } else if (filePath.endsWith(".css")) {
+          res.setHeader("Cache-Control", "public, max-age=3600");
+        }
+      },
+    })
+  );
+
+  // Distribution du fichier de jetons de design à la racine /tokens.css
+  app.use(
+    "/tokens.css",
+    express.static(path.join(process.cwd(), "design", "tokens.css"), {
+      setHeaders: (res) => {
+        res.setHeader("Cache-Control", "public, max-age=3600");
+      },
+    })
+  );
 
   // Parseur de formulaire HTML (application/x-www-form-urlencoded)
   app.use(express.urlencoded({ extended: false }));
@@ -189,7 +213,12 @@ export function createApp(): Express {
     }
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.status(404).send(renderNotFoundPage());
+    res.status(404).send(
+      renderNotFoundPage({
+        currentUser: req.currentUser ? { email: req.currentUser.email } : null,
+        csrfToken: req.userSession?.csrfToken,
+      })
+    );
   });
 
   return app;

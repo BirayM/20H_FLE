@@ -1,4 +1,4 @@
-import type { HtmlDocumentModel } from "./home.js";
+import { escapeHtml, renderLayout, type LayoutUserContext } from "./common/layout.js";
 
 export interface ErrorResponse {
   /**
@@ -7,9 +7,18 @@ export interface ErrorResponse {
   readonly error: string;
 }
 
-export const defaultNotFoundModel: HtmlDocumentModel = {
+export interface NotFoundViewModel {
+  readonly lang?: "fr";
+  readonly title?: string;
+  readonly heading?: string;
+  readonly description?: string;
+  readonly currentUser?: LayoutUserContext | null;
+  readonly csrfToken?: string;
+}
+
+export const defaultNotFoundModel: NotFoundViewModel = {
   lang: "fr",
-  title: "Page non trouvée - 20H-FLE",
+  title: "Page non trouvée",
   heading: "Page non trouvée",
   description: "La ressource demandée n'existe pas ou a été déplacée.",
 };
@@ -17,21 +26,24 @@ export const defaultNotFoundModel: HtmlDocumentModel = {
 /**
  * Génère le document HTML5 valide de la page d'erreur 404 en rendu côté serveur (SSR).
  * Garanti 100% sans fuite d'information technique ni JavaScript client (Principes III et IV).
+ * Délègue son rendu à renderLayout avec le mot-symbole et un bouton secondaire de retour vers l'accueil.
  */
-export function renderNotFoundPage(model: HtmlDocumentModel = defaultNotFoundModel): string {
-  return `<!DOCTYPE html>
-<html lang="${model.lang}">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${model.title}</title>
-  </head>
-  <body>
-    <main>
-      <h1>${model.heading}</h1>
-      ${model.description ? `<p>${model.description}</p>` : ""}
-    </main>
-  </body>
-</html>
-`;
+export function renderNotFoundPage(model: NotFoundViewModel = defaultNotFoundModel): string {
+  const heading = model.heading ?? defaultNotFoundModel.heading!;
+  const description = model.description ?? defaultNotFoundModel.description;
+  const title = model.title ?? defaultNotFoundModel.title!;
+
+  const content = `
+    <h1>${escapeHtml(heading)}</h1>
+    ${description ? `<p>${escapeHtml(description)}</p>` : ""}
+    <p><a href="/" class="btn btn-secondary">Retour à l'accueil</a></p>
+  `;
+
+  return renderLayout({
+    title,
+    content,
+    currentUser: model.currentUser,
+    csrfToken: model.csrfToken,
+    lang: model.lang ?? "fr",
+  });
 }
