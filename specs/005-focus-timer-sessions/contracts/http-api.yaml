@@ -1,0 +1,129 @@
+openapi: 3.1.0
+info:
+  title: API HTTP 20H-FLE - Minuteur Focus plein écran, écran Break et enregistrement des séances
+  version: 0.1.0
+  description: >
+    Contrat d'interface HTTP complet pour l'espace de concentration immersif plein écran,
+    l'écran de pause structurée (Break), le mode Deep Focus et l'enregistrement idempotent
+    des séances de pratique avec garantie de non-dérive et déblocage du badge 20 heures.
+paths:
+  /competences/{id}/focus:
+    get:
+      summary: Accès à l'espace de concentration immersif plein écran
+      description: >
+        Restitue la vue plein écran (100vw × 100dvh) débarrassée de l'en-tête et du pied de page globaux du site.
+        Injecte les données de la compétence, le jeton anti-CSRF, le balisage sémantique accessible (aria-live)
+        et le conteneur de secours noscript en cas d'inaccessibilité de JavaScript (FR-001, FR-002, FR-020, FR-024).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identifiant unique (UUID) de la compétence à pratiquer
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Vue HTML complète de l'espace de concentration plein écran.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '303':
+          description: Utilisateur non authentifié, redirection vers l'écran de connexion avec URL de retour.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /connexion?returnTo=/competences/a3f2b1c0-1234-4567-89ab-cdef01234567/focus
+        '404':
+          description: Compétence inexistante ou appartenant à un tiers (étanchéité absolue des données).
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+
+  /competences/{id}/focus/enregistrer:
+    post:
+      summary: Enregistrement définitif et idempotent d'une séance de concentration
+      description: >
+        Traite la soumission de fin de séance issue de l'état SESSION_REVIEW.
+        Vérifie l'idempotence via client_session_id pour interdire toute double comptabilisation,
+        met à jour le cumul de secondes de la compétence et débloque le badge des 20 heures dès que
+        le cumul atteint ou dépasse 72 000 secondes (FR-006, FR-015, FR-016, FR-017, FR-019).
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identifiant unique (UUID) de la compétence associée
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - _csrf
+                - client_session_id
+                - duration_seconds
+              properties:
+                _csrf:
+                  type: string
+                  description: Jeton anti-CSRF secret de session (Principe IV).
+                client_session_id:
+                  type: string
+                  format: uuid
+                  description: Identifiant unique de session généré côté client pour garantir l'idempotence stricte (FR-017).
+                duration_seconds:
+                  type: integer
+                  minimum: 60
+                  maximum: 86400
+                  description: Durée nette effective de travail en secondes (seuil minimal de 60s requis).
+                notes:
+                  type: string
+                  maxLength: 1000
+                  description: Notes réflexives ou d'apprentissage facultatives (FR-016).
+      responses:
+        '303':
+          description: >
+            Séance enregistrée avec succès (ou doublon idempotent intercepté).
+            Redirection vers la vue détaillée de la compétence.
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /competences/a3f2b1c0-1234-4567-89ab-cdef01234567
+        '422':
+          description: >
+            Erreur de validation des données (durée inférieure à 60 secondes, format d'identifiant invalide,
+            notes dépassant 1000 caractères).
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '403':
+          description: Jeton anti-CSRF absent ou invalide.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+        '404':
+          description: Compétence inexistante ou n'appartenant pas à l'utilisateur authentifié.
+          content:
+            text/html; charset=utf-8:
+              schema:
+                type: string
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session_id

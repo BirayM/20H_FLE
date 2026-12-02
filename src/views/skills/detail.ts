@@ -135,7 +135,8 @@ export function renderSkillDetailPage(state: SkillDetailState): string {
         </nav>
         <h1 style="margin-bottom: var(--espace-1);">${escapeHtml(skill.name)}</h1>
       </div>
-      <div style="display: flex; gap: var(--espace-1); align-items: center; flex-wrap: wrap;">
+      <div class="skill-header-actions" style="display: flex; gap: var(--espace-1); align-items: center; flex-wrap: wrap;">
+        <a href="/competences/${escapeHtml(skill.id)}/focus" class="btn btn-primary btn-focus-launch">Démarrer une session Focus</a>
         <a href="/competences/${escapeHtml(skill.id)}/modifier" class="btn btn-secondary">Modifier</a>
         <a href="/competences/${escapeHtml(skill.id)}/supprimer" class="btn btn-secondary" style="color: var(--charbon);">Supprimer</a>
       </div>

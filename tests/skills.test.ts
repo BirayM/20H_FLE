@@ -674,6 +674,20 @@ describe("Routes HTTP User Story 2 - Gestion des séances (Phase 4 - T017)", () 
     expect(afterDelRes.text).toContain("0 h 00 min");
     expect(afterDelRes.text).not.toContain("0 h 45 min");
   });
+
+  it("affiche le bouton d'accès au minuteur Focus a.btn-focus-launch pointant vers /competences/:id/focus (005-focus-timer-sessions - T009)", async () => {
+    const { authCookie, skillId } = await registerAndLoginWithSkill();
+
+    const res = await request(app)
+      .get(`/competences/${skillId}`)
+      .set("Cookie", [authCookie]);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(
+      new RegExp(`<a[^>]*href=["']/competences/${skillId}/focus["'][^>]*class=["'][^"']*btn-focus-launch[^"']*["']`, "i")
+    );
+    expect(res.text).toContain("Démarrer une session Focus");
+  });
 });
 
 describe("Visualisation du cumul et de la jauge vers 20h (Phase 5 - T023)", () => {
@@ -1264,5 +1278,86 @@ describe("Étanchéité absolue des données et contrôle d'accès strict (Phase
       .set("Accept", "application/json");
     expect(rJson.status).toBe(404);
     expect(rJson.body).toEqual({ error: "Ressource non trouvée" });
+  });
+
+  describe("Calculs de progression en secondes et seuil 20h / 72 000s (005-focus-timer-sessions - T004)", () => {
+    it("expose les constantes cibles TARGET_FOCUS_SECONDS = 72_000 et TARGET_FOCUS_MINUTES = 1_200", async () => {
+      const skillsModule = await import("../src/services/skills.js");
+      expect(skillsModule.TARGET_FOCUS_SECONDS).toBe(72_000);
+      expect(skillsModule.TARGET_FOCUS_MINUTES).toBe(1_200);
+    });
+
+    it("somme correctement les secondes mixtes (legacy minutes et duration_seconds) avec sumPracticeSecondsBySkillId", async () => {
+      const { initDatabase, closeDatabase, getDatabase } = await import("../src/db/client.js");
+      const { sumPracticeSecondsBySkillId } = await import("../src/models/practice-session.js");
+      initDatabase(":memory:");
+      const db = getDatabase();
+      const now = new Date().toISOString();
+
+      db.prepare(
+        "INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+      ).run("u-sec", "sec@example.com", "hash", now, now);
+      db.prepare(
+        "INSERT INTO skills (id, user_id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+      ).run("sk-sec", "u-sec", "Skill Seconds", null, now, now);
+
+      // Session 1: legacy (duration_seconds = NULL, duration_minutes = 30) -> 30 * 60 = 1800s
+      db.prepare(
+        "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?, ?, ?)"
+      ).run("s-legacy", "sk-sec", 30, "2026-12-01", now, now);
+
+      // Session 2: focus moderne (duration_seconds = 2450, duration_minutes = 41) -> 2450s
+      db.prepare(
+        "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      ).run("s-modern", "sk-sec", 41, 2450, "uuid-sec-1", "2026-12-02", now, now);
+
+      const totalSec = sumPracticeSecondsBySkillId("sk-sec");
+      expect(totalSec).toBe(1800 + 2450); // 4250s
+      closeDatabase();
+    });
+
+    it("calcule les indicateurs détaillés de progression en secondes (remainingSeconds, percentage, clampedPercentage, isBadgeUnlocked)", async () => {
+      const { calculateProgressDetailed } = await import("../src/services/skills.js");
+
+      // Cas 1 : 0 seconde
+      const p0 = calculateProgressDetailed(0, false);
+      expect(p0.totalSeconds).toBe(0);
+      expect(p0.totalMinutes).toBe(0);
+      expect(p0.remainingSeconds).toBe(72_000);
+      expect(p0.remainingMinutes).toBe(1_200);
+      expect(p0.percentage).toBe(0.0);
+      expect(p0.clampedPercentage).toBe(0.0);
+      expect(p0.isBadgeUnlocked).toBe(false);
+
+      // Cas 2 : 36 000 secondes (10h, exactement 50%)
+      const p50 = calculateProgressDetailed(36_000, false);
+      expect(p50.totalSeconds).toBe(36_000);
+      expect(p50.totalMinutes).toBe(600);
+      expect(p50.remainingSeconds).toBe(36_000);
+      expect(p50.remainingMinutes).toBe(600);
+      expect(p50.percentage).toBe(50.0);
+      expect(p50.clampedPercentage).toBe(50.0);
+      expect(p50.isBadgeUnlocked).toBe(false);
+
+      // Cas 3 : 72 000 secondes (20h exactes -> déblocage badge)
+      const p100 = calculateProgressDetailed(72_000, true);
+      expect(p100.totalSeconds).toBe(72_000);
+      expect(p100.totalMinutes).toBe(1_200);
+      expect(p100.remainingSeconds).toBe(0);
+      expect(p100.remainingMinutes).toBe(0);
+      expect(p100.percentage).toBe(100.0);
+      expect(p100.clampedPercentage).toBe(100.0);
+      expect(p100.isBadgeUnlocked).toBe(true);
+
+      // Cas 4 : 80 000 secondes (dépassement 20h)
+      const pOver = calculateProgressDetailed(80_000, true);
+      expect(pOver.totalSeconds).toBe(80_000);
+      expect(pOver.totalMinutes).toBe(1333);
+      expect(pOver.remainingSeconds).toBe(0);
+      expect(pOver.remainingMinutes).toBe(0);
+      expect(pOver.percentage).toBeGreaterThan(100);
+      expect(pOver.clampedPercentage).toBe(100.0);
+      expect(pOver.isBadgeUnlocked).toBe(true);
+    });
   });
 });

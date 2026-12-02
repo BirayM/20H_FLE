@@ -45,6 +45,8 @@ export function initSchema(db: Database.Database): void {
       id TEXT PRIMARY KEY NOT NULL,
       skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
       duration_minutes INTEGER NOT NULL,
+      duration_seconds INTEGER,
+      client_session_id TEXT,
       session_date TEXT NOT NULL,
       notes TEXT,
       created_at TEXT NOT NULL,
@@ -62,5 +64,28 @@ export function initSchema(db: Database.Database): void {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_badges_skill_id ON badges(skill_id);
+  `);
+
+  // Migration idempotente pour bases existantes (ajout dynamique des colonnes si manquantes)
+  const practiceCols = db.pragma("table_info(practice_sessions)") as { name: string }[];
+  const existingCols = new Set(practiceCols.map((c) => c.name));
+
+  if (!existingCols.has("duration_seconds")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN duration_seconds INTEGER;");
+  }
+  if (!existingCols.has("client_session_id")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN client_session_id TEXT;");
+  }
+
+  // Rétrocompatibilité : conversion des séances historiques en secondes
+  db.exec(
+    "UPDATE practice_sessions SET duration_seconds = duration_minutes * 60 WHERE duration_seconds IS NULL;"
+  );
+
+  // Création de l'index d'unicité partiel pour l'idempotence des séances Focus
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_practice_sessions_client_session_id
+    ON practice_sessions(client_session_id)
+    WHERE client_session_id IS NOT NULL;
   `);
 }

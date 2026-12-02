@@ -13,15 +13,55 @@ import {
 } from "../models/skill.js";
 import {
   createPracticeSession,
+  createFocusPracticeSession,
   deletePracticeSession,
   findPracticeSessionById,
+  findPracticeSessionByClientSessionId,
   listPracticeSessionsBySkillId,
   sumPracticeMinutesBySkillId,
+  sumPracticeSecondsBySkillId,
   updatePracticeSession,
   type PracticeSession,
 } from "../models/practice-session.js";
 
 export const TARGET_MINUTES = 1200;
+export const TARGET_FOCUS_SECONDS = 72_000;
+export const TARGET_FOCUS_MINUTES = 1_200;
+
+export interface SkillProgressDetailed {
+  readonly totalSeconds: number;
+  readonly totalMinutes: number;
+  readonly remainingSeconds: number;
+  readonly remainingMinutes: number;
+  readonly percentage: number;
+  readonly clampedPercentage: number;
+  readonly isBadgeUnlocked: boolean;
+}
+
+/**
+ * Calcule les indicateurs arithmétiques de progression détaillés à la seconde près.
+ */
+export function calculateProgressDetailed(
+  totalSeconds: number,
+  isBadgeUnlocked: boolean
+): SkillProgressDetailed {
+  const safeSeconds = Math.max(0, Math.round(totalSeconds));
+  const totalMinutes = Math.floor(safeSeconds / 60);
+  const remainingSeconds = Math.max(0, TARGET_FOCUS_SECONDS - safeSeconds);
+  const remainingMinutes = Math.max(0, TARGET_FOCUS_MINUTES - totalMinutes);
+  const percentage = Number(((safeSeconds / TARGET_FOCUS_SECONDS) * 100).toFixed(1));
+  const clampedPercentage = Math.min(100, Math.max(0, percentage));
+
+  return {
+    totalSeconds: safeSeconds,
+    totalMinutes,
+    remainingSeconds,
+    remainingMinutes,
+    percentage,
+    clampedPercentage,
+    isBadgeUnlocked: isBadgeUnlocked || safeSeconds >= TARGET_FOCUS_SECONDS,
+  };
+}
 
 export interface ProgressCalculation {
   readonly totalMinutes: number;
@@ -461,9 +501,9 @@ export function addPracticeSessionService(
     notes: validation.notes,
   });
 
-  // Vérifier si le cap des 20h (1200 min) est franchi pour attribuer le badge de manière pérenne
-  const totalMinutes = sumPracticeMinutesBySkillId(skill.id);
-  if (totalMinutes >= TARGET_MINUTES && !hasBadge(skill.id)) {
+  // Vérifier si le cap des 20h (72 000s / 1200 min) est franchi pour attribuer le badge de manière pérenne
+  const totalSeconds = sumPracticeSecondsBySkillId(skill.id);
+  if (totalSeconds >= TARGET_FOCUS_SECONDS && !hasBadge(skill.id)) {
     createBadge(skill.id);
   }
 
@@ -471,6 +511,104 @@ export function addPracticeSessionService(
     notFound: false as const,
     success: true as const,
     session,
+  };
+}
+
+export interface FocusSessionInput {
+  client_session_id?: unknown;
+  duration_seconds?: unknown;
+  notes?: unknown;
+}
+
+/**
+ * Enregistre une séance issue du minuteur Focus de façon strictement idempotente (SC-003, FR-017, FR-018).
+ */
+export function addFocusSessionService(
+  skillId: string,
+  userId: string,
+  input: FocusSessionInput
+):
+  | { notFound: true; success: false; status?: never; error?: never }
+  | { notFound: false; success: false; status: 422; error: string }
+  | { notFound: false; success: true; session: PracticeSession; idempotent: boolean } {
+  const skill = findSkillByIdAndUserId(skillId, userId);
+  if (!skill) {
+    return { notFound: true, success: false };
+  }
+
+  const rawClientSessionId =
+    typeof input.client_session_id === "string" ? input.client_session_id.trim() : "";
+  const uuidRegex =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidRegex.test(rawClientSessionId)) {
+    return {
+      notFound: false,
+      success: false,
+      status: 422,
+      error: "Identifiant de session invalide.",
+    };
+  }
+
+  // Idempotence : si la séance a déjà été enregistrée pour ce clientSessionId
+  const existingSession = findPracticeSessionByClientSessionId(rawClientSessionId);
+  if (existingSession) {
+    return {
+      notFound: false,
+      success: true,
+      session: existingSession,
+      idempotent: true,
+    };
+  }
+
+  const rawDurationSeconds = Number(input.duration_seconds);
+  if (isNaN(rawDurationSeconds) || !Number.isInteger(rawDurationSeconds)) {
+    return {
+      notFound: false,
+      success: false,
+      status: 422,
+      error: "La durée de travail doit être un nombre entier de secondes.",
+    };
+  }
+
+  if (rawDurationSeconds < 60) {
+    return {
+      notFound: false,
+      success: false,
+      status: 422,
+      error:
+        "Une séance de travail nécessite au moins 1 minute de pratique effective pour être enregistrée.",
+    };
+  }
+
+  if (rawDurationSeconds > 86400) {
+    return {
+      notFound: false,
+      success: false,
+      status: 422,
+      error: "La durée d'une séance ne peut pas dépasser 24 heures (86 400 secondes).",
+    };
+  }
+
+  const rawNotes = typeof input.notes === "string" ? input.notes.trim() : "";
+  const notes = rawNotes.length > 0 ? rawNotes.slice(0, 1000) : null;
+
+  const session = createFocusPracticeSession(skill.id, {
+    durationSeconds: rawDurationSeconds,
+    clientSessionId: rawClientSessionId,
+    notes,
+  });
+
+  // Déblocage automatique du badge si cap de 72 000 secondes (20h) atteint
+  const totalSeconds = sumPracticeSecondsBySkillId(skill.id);
+  if (totalSeconds >= TARGET_FOCUS_SECONDS && !hasBadge(skill.id)) {
+    createBadge(skill.id);
+  }
+
+  return {
+    notFound: false,
+    success: true,
+    session,
+    idempotent: false,
   };
 }
 
@@ -537,9 +675,9 @@ export function updatePracticeSessionService(
     notes: validation.notes,
   });
 
-  // Vérification de déblocage du badge si le cumul atteint 1200 min
-  const totalMinutes = sumPracticeMinutesBySkillId(editData.skill.id);
-  if (totalMinutes >= TARGET_MINUTES && !hasBadge(editData.skill.id)) {
+  // Vérification de déblocage du badge si le cumul atteint 72 000s (20h)
+  const totalSeconds = sumPracticeSecondsBySkillId(editData.skill.id);
+  if (totalSeconds >= TARGET_FOCUS_SECONDS && !hasBadge(editData.skill.id)) {
     createBadge(editData.skill.id);
   }
 
