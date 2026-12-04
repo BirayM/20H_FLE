@@ -21,47 +21,57 @@ export function renderLoginPage(state: LoginFormState): string {
   const globalError = state.error;
 
   const content = `
-    <h1>Connexion</h1>
-    <p>Accédez à votre espace d'apprentissage 20H-FLE.</p>
-
-    ${
-      globalError
-        ? `<div role="alert" class="form-error"><p>${escapeHtml(globalError)}</p></div>`
-        : ""
-    }
-
-    <form method="POST" action="/connexion" novalidate>
-      ${renderCsrfInput(state.csrfToken)}
-      <input type="hidden" name="returnTo" value="${returnToValue}">
-
-      <div class="form-group">
-        <label for="email">Adresse e-mail</label>
-        <input
-          type="email"
-          id="email"
-          name="email"
-          value="${emailValue}"
-          required
-          autocomplete="email"
-        >
+    <div class="editorial-split">
+      <div class="editorial-intro">
+        <span class="page-eyebrow">PAWSE</span>
+        <h1>Connexion</h1>
+        <p class="page-lead">Accédez à votre espace d'apprentissage 20H-FLE.</p>
       </div>
 
-      <div class="form-group">
-        <label for="password">Mot de passe</label>
-        <!-- Le champ mot de passe n'a JAMAIS de valeur pré-remplie -->
-        <input
-          type="password"
-          id="password"
-          name="password"
-          required
-          autocomplete="current-password"
-        >
+      <div class="editorial-body">
+        ${
+          globalError
+            ? `<div role="alert" class="form-error"><p>${escapeHtml(globalError)}</p></div>`
+            : ""
+        }
+
+        <form method="POST" action="/connexion" novalidate>
+          ${renderCsrfInput(state.csrfToken)}
+          <input type="hidden" name="returnTo" value="${returnToValue}">
+
+          <div class="form-group">
+            <label for="email">Adresse e-mail</label>
+            <input
+              type="email"
+              inputmode="email"
+              id="email"
+              name="email"
+              value="${emailValue}"
+              required
+              autocomplete="email"
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="password">Mot de passe</label>
+            <!-- Le champ mot de passe n'a JAMAIS de valeur pré-remplie -->
+            <input
+              type="password"
+              id="password"
+              name="password"
+              required
+              autocomplete="current-password"
+            >
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Se connecter</button>
+          </div>
+        </form>
+
+        <p class="form-footer-note">Vous n'avez pas encore de compte ? <a href="/inscription">S'inscrire</a></p>
       </div>
-
-      <button type="submit" class="btn btn-primary">Se connecter</button>
-    </form>
-
-    <p>Vous n'avez pas encore de compte ? <a href="/inscription">S'inscrire</a></p>
+    </div>
   `;
 
   return renderLayout({

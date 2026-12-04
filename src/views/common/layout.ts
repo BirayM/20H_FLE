@@ -25,9 +25,9 @@ export function escapeHtml(unsafe: string): string {
 function wrapMain(content: string): string {
   const trimmed = content.trim();
   if (trimmed.startsWith("<main")) {
-    return trimmed.replace(/^<main[^>]*>/, '<main class="site-main">');
+    return trimmed.replace(/^<main[^>]*>/, '<main id="main-content" class="site-main" tabindex="-1">');
   }
-  return `<main class="site-main">\n      ${content}\n    </main>`;
+  return `<main id="main-content" class="site-main" tabindex="-1">\n      ${content}\n    </main>`;
 }
 
 /**
@@ -73,6 +73,7 @@ export function renderLayout(options: LayoutOptions): string {
     <link rel="stylesheet" href="/css/app.css">
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Aller au contenu principal</a>
     <header class="site-header">
       <div class="header-inner">
         <a href="/" class="site-brand">20H-FLE</a>
@@ -85,8 +86,10 @@ export function renderLayout(options: LayoutOptions): string {
     ${mainContent}
 
     <footer class="site-footer">
-      <hr class="separator">
-      <p class="footer-note">20H-FLE &mdash; Pratique autonome du français.</p>
+      <div class="footer-inner">
+        <p class="footer-note">20H-FLE &mdash; Pratique autonome du français.</p>
+        <p class="footer-signature">Le progrès se construit.</p>
+      </div>
     </footer>
   </body>
 </html>

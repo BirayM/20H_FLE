@@ -86,38 +86,42 @@ export function renderSkillDetailPage(state: SkillDetailState): string {
 
   const celebrationHtml = progress.isBadgeUnlocked
     ? `
-    <section class="celebration-box" aria-label="Badge d'accomplissement" style="border: 1.5px solid var(--trait); background-color: var(--sable); border-radius: var(--rayon-bouton); padding: var(--espace-3); margin-bottom: var(--espace-3); text-align: center;">
-      <div style="margin: 0 auto var(--espace-2); max-width: 220px;">${getMascotSvg()}</div>
-      <h2 style="font-size: 20px; margin-bottom: var(--espace-1);">Félicitations ! Cap des 20 heures franchi</h2>
-      <p style="margin-bottom: var(--espace-2);">Vous avez complété 20 heures de pratique délibérée et débloqué le badge officiel :</p>
-      <div style="display: inline-block; background-color: var(--fond); border: 1.5px solid var(--charbon); border-radius: var(--rayon-bouton); padding: var(--espace-1) var(--espace-2); margin-bottom: var(--espace-2);">
-        <strong style="font-size: var(--taille-interface);">${escapeHtml(progress.badge?.title ?? `Débutant en ${skill.name}`)}</strong>
+    <section class="celebration-box" aria-label="Badge d'accomplissement">
+      <div class="celebration-mascot">${getMascotSvg()}</div>
+      <div class="celebration-body">
+        <h2>Félicitations ! Cap des 20 heures franchi</h2>
+        <p>Vous avez complété 20 heures de pratique délibérée et débloqué le badge officiel :</p>
+        <div class="celebration-badge">
+          <strong>${escapeHtml(progress.badge?.title ?? `Débutant en ${skill.name}`)}</strong>
+        </div>
+        <p class="celebration-meta">
+          ${escapeHtml(progress.badge?.formattedUnlockedDate ? `Obtenu le ${progress.badge.formattedUnlockedDate}` : "Badge pérenne acquis à vie")}
+        </p>
       </div>
-      <p style="font-size: var(--taille-indication); color: var(--texte-secondaire); margin: 0;">
-        ${escapeHtml(progress.badge?.formattedUnlockedDate ? `Obtenu le ${progress.badge.formattedUnlockedDate}` : "Badge pérenne acquis à vie")}
-      </p>
     </section>
   `
     : "";
 
   const sessionsListHtml = sessions.length > 0
     ? `
-    <ul class="sessions-list" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espace-2);">
+    <ul class="sessions-list">
       ${sessions
         .map(
           (s) => `
-        <li style="border-bottom: 1px solid var(--trait); padding-bottom: var(--espace-2); display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--espace-1);">
-          <div>
-            <strong style="font-family: var(--police-chiffres); font-size: var(--taille-texte);">${escapeHtml(s.formattedDuration)}</strong>
-            <span style="color: var(--texte-secondaire); margin-left: var(--espace-1);">&mdash; ${escapeHtml(s.formattedDate)}</span>
+        <li class="session-row">
+          <div class="session-row-main">
+            <div class="session-row-head">
+              <strong class="session-row-duration" style="font-family: var(--police-chiffres);">${escapeHtml(s.formattedDuration)}</strong>
+              <span class="session-row-date">${escapeHtml(s.formattedDate)}</span>
+            </div>
             ${
               s.notes
-                ? `<p style="margin: var(--espace-1) 0 0; font-size: var(--taille-indication); color: var(--texte);">${escapeHtml(s.notes)}</p>`
+                ? `<p class="session-row-notes">${escapeHtml(s.notes)}</p>`
                 : ""
             }
           </div>
-          <div>
-            <a href="/competences/${escapeHtml(skill.id)}/seances/${escapeHtml(s.id)}/modifier" class="btn btn-secondary" style="padding: 2px 8px; font-size: var(--taille-indication);">Modifier</a>
+          <div class="session-row-actions">
+            <a href="/competences/${escapeHtml(skill.id)}/seances/${escapeHtml(s.id)}/modifier" class="btn btn-secondary btn-compact">Modifier</a>
           </div>
         </li>
       `
@@ -125,103 +129,108 @@ export function renderSkillDetailPage(state: SkillDetailState): string {
         .join("")}
     </ul>
   `
-    : `<p style="color: var(--texte-secondaire);">Aucune séance enregistrée pour l'instant. Utilisez le formulaire ci-dessous pour consigner votre première session de travail.</p>`;
+    : `<div class="empty-state"><p class="empty-state-copy">Aucune séance enregistrée pour l'instant. Utilisez le formulaire dédié ou lancez le minuteur Focus pour consigner votre première session de travail.</p></div>`;
 
   const content = `
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--espace-2); flex-wrap: wrap; margin-bottom: var(--espace-2);">
-      <div>
-        <nav aria-label="Fil d'Ariane" style="font-size: var(--taille-indication); margin-bottom: var(--espace-1);">
-          <a href="/competences" class="nav-link" style="color: var(--texte-secondaire);">&larr; Retour aux compétences</a>
+    <header class="page-header">
+      <div class="page-header-copy">
+        <nav aria-label="Fil d'Ariane" class="breadcrumb">
+          <a href="/competences" class="breadcrumb-link">&larr; Retour aux compétences</a>
         </nav>
-        <h1 style="margin-bottom: var(--espace-1);">${escapeHtml(skill.name)}</h1>
+        <h1>${escapeHtml(skill.name)}</h1>
+        ${
+          skill.description
+            ? `<p class="page-lead">${escapeHtml(skill.description)}</p>`
+            : ""
+        }
       </div>
-      <div class="skill-header-actions" style="display: flex; gap: var(--espace-1); align-items: center; flex-wrap: wrap;">
+      <div class="page-header-actions skill-header-actions">
         <a href="/competences/${escapeHtml(skill.id)}/focus" class="btn btn-primary btn-focus-launch">Démarrer une session Focus</a>
         <a href="/competences/${escapeHtml(skill.id)}/modifier" class="btn btn-secondary">Modifier</a>
-        <a href="/competences/${escapeHtml(skill.id)}/supprimer" class="btn btn-secondary" style="color: var(--charbon);">Supprimer</a>
+        <a href="/competences/${escapeHtml(skill.id)}/supprimer" class="btn btn-ghost">Supprimer</a>
       </div>
-    </div>
-
-    ${
-      skill.description
-        ? `<p style="color: var(--texte-secondaire); margin-bottom: var(--espace-3);">${escapeHtml(skill.description)}</p>`
-        : ""
-    }
+    </header>
 
     ${celebrationHtml}
 
-    <section aria-label="Progression vers les 20 heures" style="margin-bottom: var(--espace-4);">
-      <h2>Progression vers 20 heures</h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--espace-2); margin-bottom: var(--espace-2);">
-        <div>
-          <span style="font-size: var(--taille-indication); color: var(--texte-secondaire); display: block;">Temps cumulé</span>
-          <strong style="font-family: var(--police-chiffres); font-size: 28px; line-height: 1.2;">${escapeHtml(progress.formattedTotal)}</strong>
+    <section class="detail-progress" aria-label="Progression vers les 20 heures">
+      <span class="page-eyebrow">Progression vers 20 heures</span>
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <span class="metric-label">Temps cumulé</span>
+          <strong class="metric-value" style="font-family: var(--police-chiffres);">${escapeHtml(progress.formattedTotal)}</strong>
         </div>
-        <div>
-          <span style="font-size: var(--taille-indication); color: var(--texte-secondaire); display: block;">Temps restant</span>
-          <strong style="font-family: var(--police-chiffres); font-size: 28px; line-height: 1.2;">${escapeHtml(progress.formattedRemaining)}</strong>
+        <div class="metric-item">
+          <span class="metric-label">Temps restant</span>
+          <strong class="metric-value" style="font-family: var(--police-chiffres);">${escapeHtml(progress.formattedRemaining)}</strong>
         </div>
-        <div>
-          <span style="font-size: var(--taille-indication); color: var(--texte-secondaire); display: block;">Avancement</span>
-          <strong style="font-family: var(--police-chiffres); font-size: 28px; line-height: 1.2;">${progress.percentage.toFixed(1).replace(".", ",")}&nbsp;%</strong>
+        <div class="metric-item">
+          <span class="metric-label">Avancement</span>
+          <strong class="metric-value" style="font-family: var(--police-chiffres);">${progress.percentage.toFixed(1).replace(".", ",")}&nbsp;%</strong>
         </div>
       </div>
 
       <div
-        class="progress-bar-container"
+        class="progress-bar-container progress-bar-lg"
         role="progressbar"
         aria-valuenow="${hoursAriaNow}"
         aria-valuemin="0"
         aria-valuemax="20"
         aria-label="Progression vers 20 heures"
-        style="width: 100%; height: 12px; background-color: var(--sable); border-radius: 6px; overflow: hidden;"
       >
         <div
           class="progress-bar-fill"
-          style="width: ${progress.clampedPercentage}%; height: 100%; background-color: var(--orange); transition: width var(--duree-transition) ease;"
+          style="width: ${progress.clampedPercentage}%;"
         ></div>
       </div>
     </section>
 
-    <hr class="separator">
+    <div class="detail-workspace">
+      <section class="detail-sessions" aria-label="Historique des séances">
+        <h2>Historique des séances (${sessions.length})</h2>
+        ${sessionsListHtml}
+      </section>
 
-    <section aria-label="Enregistrer une séance de pratique" style="margin-bottom: var(--espace-4);">
-      <h2>Consigner une séance</h2>
-      <form method="POST" action="/competences/${escapeHtml(skill.id)}/seances" novalidate>
-        ${renderCsrfInput(state.csrfToken)}
+      <section id="ajouter-seance" class="detail-session-form" aria-label="Enregistrer une séance de pratique">
+        <h2>Consigner une séance</h2>
+        <form method="POST" action="/competences/${escapeHtml(skill.id)}/seances" novalidate>
+          ${renderCsrfInput(state.csrfToken)}
 
-        <div style="display: flex; gap: var(--espace-2); flex-wrap: wrap;">
-          <div class="form-group" style="flex: 1; min-width: 120px;">
-            <label for="hours">Heures</label>
-            <input
-              type="number"
-              id="hours"
-              name="hours"
-              min="0"
-              max="24"
-              step="1"
-              value="${escapeHtml(hoursVal)}"
-              required
-              ${durationError ? 'aria-describedby="duration-error" aria-invalid="true"' : ""}
-            >
+          <div class="form-row form-row-duration">
+            <div class="form-group">
+              <label for="hours">Heures</label>
+              <input
+                type="number"
+                inputmode="numeric"
+                id="hours"
+                name="hours"
+                min="0"
+                max="24"
+                step="1"
+                value="${escapeHtml(hoursVal)}"
+                required
+                ${durationError ? 'aria-describedby="duration-error" aria-invalid="true"' : ""}
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="minutes">Minutes</label>
+              <input
+                type="number"
+                inputmode="numeric"
+                id="minutes"
+                name="minutes"
+                min="0"
+                max="59"
+                step="1"
+                value="${escapeHtml(minutesVal)}"
+                required
+                ${durationError ? 'aria-describedby="duration-error" aria-invalid="true"' : ""}
+              >
+            </div>
           </div>
 
-          <div class="form-group" style="flex: 1; min-width: 120px;">
-            <label for="minutes">Minutes</label>
-            <input
-              type="number"
-              id="minutes"
-              name="minutes"
-              min="0"
-              max="59"
-              step="1"
-              value="${escapeHtml(minutesVal)}"
-              required
-              ${durationError ? 'aria-describedby="duration-error" aria-invalid="true"' : ""}
-            >
-          </div>
-
-          <div class="form-group" style="flex: 2; min-width: 180px;">
+          <div class="form-group">
             <label for="session_date">Date de la séance</label>
             <input
               type="date"
@@ -232,47 +241,42 @@ export function renderSkillDetailPage(state: SkillDetailState): string {
               ${dateError ? 'aria-describedby="date-error" aria-invalid="true"' : ""}
             >
           </div>
-        </div>
 
-        ${
-          durationError
-            ? `<div id="duration-error" role="alert" class="field-error">${escapeHtml(durationError)}</div>`
-            : ""
-        }
-        ${
-          dateError
-            ? `<div id="date-error" role="alert" class="field-error">${escapeHtml(dateError)}</div>`
-            : ""
-        }
-
-        <div class="form-group">
-          <label for="notes">Notes d'apprentissage (facultatif)</label>
-          <textarea
-            id="notes"
-            name="notes"
-            rows="3"
-            maxlength="1000"
-            placeholder="Exercices effectués, points de grammaire abordés, difficultés rencontrées..."
-            ${notesError ? 'aria-describedby="notes-error" aria-invalid="true"' : ""}
-          >${notesVal}</textarea>
-          <small>Jusqu'à 1000 caractères.</small>
           ${
-            notesError
-              ? `<div id="notes-error" role="alert" class="field-error">${escapeHtml(notesError)}</div>`
+            durationError
+              ? `<div id="duration-error" role="alert" class="field-error">${escapeHtml(durationError)}</div>`
               : ""
           }
-        </div>
+          ${
+            dateError
+              ? `<div id="date-error" role="alert" class="field-error">${escapeHtml(dateError)}</div>`
+              : ""
+          }
 
-        <button type="submit" class="btn btn-primary">Enregistrer la séance</button>
-      </form>
-    </section>
+          <div class="form-group">
+            <label for="notes">Notes d'apprentissage (facultatif)</label>
+            <textarea
+              id="notes"
+              name="notes"
+              rows="3"
+              maxlength="1000"
+              placeholder="Exercices effectués, points de grammaire abordés, difficultés rencontrées..."
+              ${notesError ? 'aria-describedby="notes-error" aria-invalid="true"' : ""}
+            >${notesVal}</textarea>
+            <small>Jusqu'à 1000 caractères.</small>
+            ${
+              notesError
+                ? `<div id="notes-error" role="alert" class="field-error">${escapeHtml(notesError)}</div>`
+                : ""
+            }
+          </div>
 
-    <hr class="separator">
-
-    <section aria-label="Historique des séances">
-      <h2>Historique des séances (${sessions.length})</h2>
-      ${sessionsListHtml}
-    </section>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Enregistrer la séance</button>
+          </div>
+        </form>
+      </section>
+    </div>
   `;
 
   return renderLayout({

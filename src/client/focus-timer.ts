@@ -259,6 +259,27 @@ export function validateLocalFocusState(data: unknown, currentSkillId: string): 
 }
 
 /**
+ * Génère un identifiant UUID v4 valide même hors contexte sécurisé HTTPS.
+ */
+export function generateClientSessionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
  * Fabrique de machine à états pour tests unitaires et exécution client.
  */
 export function createFocusMachine(options: {
@@ -268,7 +289,7 @@ export function createFocusMachine(options: {
   initialState?: Partial<LocalFocusState>;
 }) {
   const now = options.nowMs ?? Date.now();
-  const sessionId = options.sessionId ?? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "session-" + now);
+  const sessionId = options.sessionId ?? generateClientSessionId();
 
   let state: LocalFocusState = {
     sessionId,
@@ -316,8 +337,11 @@ function initFocusTimer(): void {
   try {
     const raw = window.localStorage.getItem(storageKey);
     if (raw) {
-      initialState = validateLocalFocusState(JSON.parse(raw), skillId);
-      if (!initialState) {
+      const candidate = validateLocalFocusState(JSON.parse(raw), skillId);
+      // Ne pas restaurer une séance courte déjà en bilan (< 60s, non enregistrable)
+      if (candidate && !(candidate.state === "SESSION_REVIEW" && candidate.workAccumulatedSeconds < 60)) {
+        initialState = candidate;
+      } else {
         window.localStorage.removeItem(storageKey);
       }
     }
@@ -360,8 +384,13 @@ function initFocusTimer(): void {
   const btnAbandonFocus = document.getElementById("btn-abandon-focus");
 
   let previousAnnouncedState: FocusState | null = null;
+  let isSessionClosed = false;
+  let tickCount = 0;
 
   function persist(): void {
+    if (isSessionClosed) {
+      return;
+    }
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(machine.getState()));
     } catch {
@@ -370,6 +399,7 @@ function initFocusTimer(): void {
   }
 
   function purge(): void {
+    isSessionClosed = true;
     try {
       window.localStorage.removeItem(storageKey);
     } catch {
@@ -494,22 +524,33 @@ function initFocusTimer(): void {
   // Boucle de rafraîchissement d'interface sans dérive
   const timerInterval = window.setInterval(() => {
     render();
-    // Sauvegarde périodique toutes les 3 secondes pour préserver l'état en cas de fermeture brutale
-    persist();
+    // Sauvegarde périodique toutes les 3 secondes (12 ticks de 250ms) pour préserver l'état
+    tickCount += 1;
+    if (tickCount % 12 === 0) {
+      persist();
+    }
   }, 250);
 
   // Synchronisation multi-onglets native (FR-013)
   window.addEventListener("storage", (e: StorageEvent) => {
-    if (e.key === storageKey && e.newValue) {
-      try {
-        const synced = validateLocalFocusState(JSON.parse(e.newValue), skillId);
-        if (synced) {
-          machine.setState(synced);
-          render();
-        }
-      } catch {
-        // Ignorer
+    if (e.key !== storageKey) {
+      return;
+    }
+    if (e.newValue === null) {
+      // La séance a été clôturée ou abandonnée dans un autre onglet
+      isSessionClosed = true;
+      window.clearInterval(timerInterval);
+      return;
+    }
+    try {
+      const synced = validateLocalFocusState(JSON.parse(e.newValue), skillId);
+      if (synced) {
+        isSessionClosed = false;
+        machine.setState(synced);
+        render();
       }
+    } catch {
+      // Ignorer
     }
   });
 
@@ -586,6 +627,7 @@ function initFocusTimer(): void {
   });
 
   const handleAbandon = (): void => {
+    window.clearInterval(timerInterval);
     purge();
     window.location.href = `/competences/${skillId}`;
   };
@@ -594,7 +636,8 @@ function initFocusTimer(): void {
   btnAbandonFocus?.addEventListener("click", handleAbandon);
 
   formSaveFocus?.addEventListener("submit", () => {
-    // Purge locale immédiate avant la soumission pour éviter tout état résiduel
+    // Purge locale définitive avant la soumission pour éviter tout état résiduel
+    window.clearInterval(timerInterval);
     purge();
   });
 
@@ -602,10 +645,12 @@ function initFocusTimer(): void {
   persist();
   render();
 
-  // Nettoyage lors de la fermeture
+  // Nettoyage lors de la fermeture (sans réécrire un état purgé)
   window.addEventListener("beforeunload", () => {
     window.clearInterval(timerInterval);
-    persist();
+    if (!isSessionClosed) {
+      persist();
+    }
   });
 }
 

@@ -34,9 +34,18 @@ export function renderNotFoundPage(model: NotFoundViewModel = defaultNotFoundMod
   const title = model.title ?? defaultNotFoundModel.title!;
 
   const content = `
-    <h1>${escapeHtml(heading)}</h1>
-    ${description ? `<p>${escapeHtml(description)}</p>` : ""}
-    <p><a href="/" class="btn btn-secondary">Retour à l'accueil</a></p>
+    <div class="editorial-split">
+      <div class="editorial-intro">
+        <span class="editorial-status-code" aria-hidden="true">404</span>
+        <h1>${escapeHtml(heading)}</h1>
+      </div>
+      <div class="editorial-body">
+        ${description ? `<p class="page-lead">${escapeHtml(description)}</p>` : ""}
+        <div class="form-actions">
+          <a href="/" class="btn btn-secondary">Retour à l'accueil</a>
+        </div>
+      </div>
+    </div>
   `;
 
   return renderLayout({
