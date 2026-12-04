@@ -1,39 +1,84 @@
-/* Source unique des couleurs, polices et espacements (direction artistique validée). */
+/* Source unique des couleurs, polices, espacements et repères système PAWSE (direction Swiss Editorial). */
 :root {
-  /* Couleurs principales */
+  /* Couleurs principales (base conservée — ne pas modifier sans validation) */
   --creme: #F6F0E5;
   --charbon: #282820;
   --orange: #E47B49;
   --sauge: #B2BD99;
   --sable: #D5B58F;
-  /* Dérivés */
+
+  /* Dérivés (texte secondaire et illustration existante design/mascot/sommeil.svg) */
   --charbon-doux: #5E5C52;
   --brun-mascotte: #7A5236;
   --brun-mascotte-fonce: #5A3A25;
-  /* Rôles */
+
+  /* Rôles sémantiques (compatibilité stricte préservée) */
   --fond: var(--creme);
+  --surface: var(--creme);
+  --fond-inverse: var(--charbon);
   --texte: var(--charbon);
   --texte-secondaire: var(--charbon-doux);
+  --texte-inverse: var(--creme);
   --accent: var(--orange);
   --texte-sur-accent: var(--charbon);
   --repos: var(--sauge);
   --trait: var(--sable);
-  /* Typographie */
+  --bordure-forte: var(--charbon);
+
+  /* Typographie (familles exclusives auto-hébergées : Manrope + JetBrains Mono) */
   --police-interface: "Manrope", system-ui, sans-serif;
   --police-chiffres: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Tailles historiques conservées pour compatibilité des écrans existants */
   --taille-chrono-focus: clamp(96px, 15vw, 232px);
   --taille-chrono-pause: 112px;
   --taille-titre: 44px;
   --taille-texte: 18px;
   --taille-interface: 16px;
   --taille-indication: 12px;
-  /* Espacements (base 8 px) */
+
+  /* Échelle typographique Swiss Editorial (jetons additifs pour futures compositions responsives) */
+  --taille-display: clamp(2rem, 1.4rem + 2.4vw, 3.5rem);
+  --taille-section: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem);
+  --taille-sous-section: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --taille-chiffre-cle: clamp(1.75rem, 1.3rem + 1.5vw, 2.75rem);
+  --taille-chrono-focus-fluide: clamp(3rem, 14vw, 14.5rem);
+  --taille-chrono-pause-fluide: clamp(3rem, 11vw, 7rem);
+  --taille-annotation: 13px;
+
+  /* Graisses, interlignages et approches */
+  --graisse-chiffres: 300;
+  --graisse-courant: 400;
+  --graisse-interface: 600;
+  --graisse-titre: 800;
+  --interligne-chrono: 1;
+  --interligne-titre: 1.15;
+  --interligne-section: 1.25;
+  --interligne-texte: 1.6;
+  --approche-titre: -0.02em;
+  --approche-annotation: 0.08em;
+
+  /* Espacements (base 8 px — tokens existants conservés) */
+  --espace-0: 4px;
   --espace-1: 8px;
   --espace-2: 16px;
   --espace-3: 28px;
   --espace-4: 40px;
   --espace-5: 56px;
   --espace-6: 72px;
+
+  /* Grille, conteneurs et repères structurels */
+  --largeur-conteneur: 100%;
+  --largeur-lecture: 68ch;
+  --gouttiere: clamp(16px, 3.5vw, 56px);
+  --filet-fin: 1px;
+  --filet-fort: 1.5px;
+  --cible-tactile-min: 44px;
+
+  /* Repères de l'emblème PAWSE (voir design/brand/brand-guidelines.md) */
+  --embleme-ratio: 2.2;
+  --embleme-largeur-min: 40px;
+
   /* Formes et mouvement */
   --rayon-bouton: 4px;
   --duree-transition: 150ms;

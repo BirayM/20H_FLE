@@ -26,20 +26,34 @@ export function renderAccountPage(model: AccountViewModel): string {
   );
 
   const content = `
-    <h1>Mon compte</h1>
-    <p>Bienvenue dans votre espace personnel d'apprentissage 20H-FLE.</p>
+    <div class="editorial-split">
+      <div class="editorial-intro">
+        <span class="page-eyebrow">Espace personnel</span>
+        <h1>Mon compte</h1>
+        <p class="page-lead">Bienvenue dans votre espace personnel d'apprentissage 20H-FLE.</p>
+      </div>
 
-    <section aria-label="Informations du profil">
-      <h2>Informations du compte</h2>
-      <dl>
-        <dt>Adresse e-mail</dt>
-        <dd>${userEmail}</dd>
-        <dt>Date d'inscription (UTC)</dt>
-        <dd><time datetime="${escapeHtml(model.user.createdAt)}">${formattedDate}</time></dd>
-      </dl>
-    </section>
+      <div class="editorial-body">
+        <section aria-label="Informations du profil">
+          <h2>Informations du compte</h2>
+          <dl>
+            <div class="dl-row">
+              <dt>Adresse e-mail</dt>
+              <dd>${userEmail}</dd>
+            </div>
+            <div class="dl-row">
+              <dt>Date d'inscription (UTC)</dt>
+              <dd><time datetime="${escapeHtml(model.user.createdAt)}">${formattedDate}</time></dd>
+            </div>
+          </dl>
+        </section>
 
-    <p><a href="/" class="btn btn-secondary">Retour à l'accueil</a></p>
+        <div class="form-actions">
+          <a href="/competences" class="btn btn-primary">Mes compétences</a>
+          <a href="/" class="btn btn-secondary">Retour à l'accueil</a>
+        </div>
+      </div>
+    </div>
   `;
 
   return renderLayout({

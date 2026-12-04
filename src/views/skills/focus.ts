@@ -41,6 +41,11 @@ export function renderFocusView(state: FocusViewState): string {
   const { skill, csrfToken, progress } = state;
   const pageTitle = `${escapeHtml(skill.name)} &mdash; Focus | PAWSE`;
 
+  const totalHours = Math.floor(progress.totalSeconds / 3600);
+  const totalMinutesRemainder = String(Math.floor((progress.totalSeconds % 3600) / 60)).padStart(2, "0");
+  const formattedCumul = `${totalHours} h ${totalMinutesRemainder} min`;
+  const formattedPct = `${progress.percentage.toFixed(1).replace(".", ",")}&nbsp;%`;
+
   return `<!DOCTYPE html>
 <html lang="fr">
   <head>
@@ -76,15 +81,19 @@ export function renderFocusView(state: FocusViewState): string {
       <section class="focus-screen" id="screen-focus" aria-label="Espace de travail concentré">
         <!-- Zone Haute -->
         <header class="focus-topbar">
-          <span class="focus-brand">PAWSE</span>
-          <h1 class="focus-skill-title">${escapeHtml(skill.name)}</h1>
-          <div class="focus-status" id="focus-status-badge">
-            <span class="status-dot"></span>
-            <span class="status-label" id="focus-status-text">En cours</span>
+          <div class="focus-topbar-identity">
+            <span class="focus-brand">PAWSE</span>
+            <h1 class="focus-skill-title">${escapeHtml(skill.name)}</h1>
           </div>
-          <button type="button" class="btn btn-secondary focus-deep-btn" id="btn-toggle-deep" aria-label="Basculer en mode Deep Focus">
-            Deep Focus
-          </button>
+          <div class="focus-topbar-controls">
+            <div class="focus-status" id="focus-status-badge">
+              <span class="status-dot"></span>
+              <span class="status-label" id="focus-status-text">En cours</span>
+            </div>
+            <button type="button" class="btn btn-secondary focus-deep-btn" id="btn-toggle-deep" aria-label="Basculer en mode Deep Focus">
+              Deep Focus
+            </button>
+          </div>
         </header>
 
         <!-- Zone Centrale : Chronomètre monumental calibré en JetBrains Mono Light -->
@@ -95,9 +104,14 @@ export function renderFocusView(state: FocusViewState): string {
         <!-- Zone Basse : Projection vers 20h et trio de commandes -->
         <footer class="focus-bottombar">
           <div class="focus-projection" id="focus-projection-text">
-            <span>Cumul actuel : <strong>${Math.floor(progress.totalSeconds / 3600)} h ${String(Math.floor((progress.totalSeconds % 3600) / 60)).padStart(2, "0")} min</strong></span>
-            &bull;
-            <span>Objectif 20h : <strong>${progress.percentage.toFixed(1).replace(".", ",")}&nbsp;%</strong></span>
+            <span class="focus-metric">
+              <span class="focus-metric-label">Cumul</span>
+              <strong class="focus-metric-value">${formattedCumul}</strong>
+            </span>
+            <span class="focus-metric">
+              <span class="focus-metric-label">Objectif 20 h</span>
+              <strong class="focus-metric-value">${formattedPct}</strong>
+            </span>
           </div>
           <div class="focus-actions">
             <button type="button" class="btn btn-primary" id="btn-pause-toggle">Pause</button>
@@ -107,12 +121,18 @@ export function renderFocusView(state: FocusViewState): string {
         </footer>
       </section>
 
-      <!-- Écran Break : Pause structurée asymétrique 60/40 (US2) -->
+      <!-- Écran Break : Pause structurée asymétrique 60 % crème / 40 % sauge (US2) -->
       <section class="break-screen hidden" id="screen-break" aria-label="Écran de pause structurée">
         <div class="break-content">
-          <span class="break-label">PAUSE STRUCTURÉE</span>
-          <h2 class="break-message">Prenez un moment pour respirer</h2>
+          <div class="break-header">
+            <span class="break-label">PAUSE STRUCTURÉE</span>
+            <h2 class="break-message">Prenez un moment pour respirer</h2>
+          </div>
           <time class="break-chrono" id="break-chrono-display" aria-hidden="true">00:00</time>
+          <p class="break-progress">
+            <span>${escapeHtml(skill.name)}</span>
+            <span class="break-progress-value">${formattedCumul} (${formattedPct})</span>
+          </p>
           <div class="break-actions">
             <button type="button" class="btn btn-primary" id="btn-resume-work">Reprendre le travail</button>
             <button type="button" class="btn btn-outline" id="btn-finish-day">Terminer la journée</button>
@@ -128,51 +148,57 @@ export function renderFocusView(state: FocusViewState): string {
       <!-- Écran Review : Récapitulatif et validation (US3) -->
       <section class="review-screen hidden" id="screen-review" aria-label="Récapitulatif de séance">
         <div class="review-card">
-          <h2>Bilan de votre séance</h2>
-
-          <!-- Avertissement si durée < 60 secondes (FR-015, Q2) -->
-          <div class="review-warning hidden" id="review-warning-short">
-            <p>Une séance de travail nécessite au moins 1 minute de pratique effective pour être enregistrée.</p>
-            <div class="review-warning-actions">
-              <button type="button" class="btn btn-primary" id="btn-review-resume">Reprendre</button>
-              <button type="button" class="btn btn-ghost" id="btn-review-abandon">Abandonner la séance</button>
-            </div>
+          <div class="review-intro">
+            <span class="review-eyebrow">PAWSE</span>
+            <h2>Bilan de votre séance</h2>
+            <p class="review-skill-name">${escapeHtml(skill.name)}</p>
           </div>
 
-          <!-- Formulaire d'enregistrement définitif (durée >= 60s) -->
-          <form method="POST" action="/competences/${escapeHtml(skill.id)}/focus/enregistrer" id="form-save-focus" class="review-form">
-            <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
-            <input type="hidden" name="client_session_id" id="input-client-session-id" value="">
-            <input type="hidden" name="duration_seconds" id="input-duration-seconds" value="">
-
-            <div class="review-stats">
-              <div class="stat-item">
-                <span class="stat-label">Temps d'effort net</span>
-                <strong class="stat-value" id="review-duration-text">0 h 00 min 00 s</strong>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Nouveau cumul</span>
-                <strong class="stat-value" id="review-total-text">--</strong>
+          <div class="review-main">
+            <!-- Avertissement si durée < 60 secondes (FR-015, Q2) -->
+            <div class="review-warning hidden" id="review-warning-short">
+              <p>Une séance de travail nécessite au moins 1 minute de pratique effective pour être enregistrée.</p>
+              <div class="review-warning-actions">
+                <button type="button" class="btn btn-primary" id="btn-review-resume">Reprendre</button>
+                <button type="button" class="btn btn-ghost" id="btn-review-abandon">Abandonner la séance</button>
               </div>
             </div>
 
-            <div class="form-group">
-              <label for="review-notes">Notes d'apprentissage (facultatif)</label>
-              <textarea
-                id="review-notes"
-                name="notes"
-                maxlength="1000"
-                rows="3"
-                placeholder="Qu'avez-vous pratiqué ou retenu lors de cette séance ?"
-              ></textarea>
-              <small>Jusqu'à 1000 caractères.</small>
-            </div>
+            <!-- Formulaire d'enregistrement définitif (durée >= 60s) -->
+            <form method="POST" action="/competences/${escapeHtml(skill.id)}/focus/enregistrer" id="form-save-focus" class="review-form">
+              <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
+              <input type="hidden" name="client_session_id" id="input-client-session-id" value="">
+              <input type="hidden" name="duration_seconds" id="input-duration-seconds" value="">
 
-            <div class="review-form-actions">
-              <button type="submit" class="btn btn-primary" id="btn-submit-focus">Enregistrer ma séance</button>
-              <button type="button" class="btn btn-ghost" id="btn-abandon-focus">Abandonner sans enregistrer</button>
-            </div>
-          </form>
+              <div class="review-stats">
+                <div class="stat-item">
+                  <span class="stat-label">Temps d'effort net</span>
+                  <strong class="stat-value" id="review-duration-text">0 h 00 min 00 s</strong>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-label">Nouveau cumul</span>
+                  <strong class="stat-value" id="review-total-text">--</strong>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="review-notes">Notes d'apprentissage (facultatif)</label>
+                <textarea
+                  id="review-notes"
+                  name="notes"
+                  maxlength="1000"
+                  rows="3"
+                  placeholder="Qu'avez-vous pratiqué ou retenu lors de cette séance ?"
+                ></textarea>
+                <small>Jusqu'à 1000 caractères.</small>
+              </div>
+
+              <div class="review-form-actions">
+                <button type="submit" class="btn btn-primary" id="btn-submit-focus">Enregistrer ma séance</button>
+                <button type="button" class="btn btn-ghost" id="btn-abandon-focus">Abandonner sans enregistrer</button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
     </main>

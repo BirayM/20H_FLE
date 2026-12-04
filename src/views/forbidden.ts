@@ -15,9 +15,18 @@ export function renderForbiddenPage(options: ForbiddenPageOptions = {}): string 
     currentUser: options.currentUser,
     csrfToken: options.csrfToken,
     content: `
-      <h1>Requête non autorisée</h1>
-      <p>Votre session a expiré ou le jeton de sécurité est invalide. Veuillez réactualiser la page du formulaire et soumettre à nouveau votre demande.</p>
-      <p><a href="/" class="btn btn-secondary">Retour à l'accueil</a></p>
+      <div class="editorial-split">
+        <div class="editorial-intro">
+          <span class="editorial-status-code" aria-hidden="true">403</span>
+          <h1>Requête non autorisée</h1>
+        </div>
+        <div class="editorial-body">
+          <p class="page-lead">Votre session a expiré ou le jeton de sécurité est invalide. Veuillez réactualiser la page du formulaire et soumettre à nouveau votre demande.</p>
+          <div class="form-actions">
+            <a href="/" class="btn btn-secondary">Retour à l'accueil</a>
+          </div>
+        </div>
+      </div>
     `,
   });
 }

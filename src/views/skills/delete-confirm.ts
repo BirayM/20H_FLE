@@ -25,27 +25,32 @@ export function renderDeleteConfirmPage(state: DeleteConfirmState): string {
       : `${sessionCount} séances de pratique seront définitivement détruites.`;
 
   const content = `
-    <nav aria-label="Fil d'Ariane" style="font-size: var(--taille-indication); margin-bottom: var(--espace-1);">
-      <a href="/competences/${escapeHtml(skill.id)}" class="nav-link" style="color: var(--texte-secondaire);">&larr; Retour à ${escapeHtml(skill.name)}</a>
-    </nav>
+    <div class="editorial-split">
+      <div class="editorial-intro">
+        <nav aria-label="Fil d'Ariane" class="breadcrumb">
+          <a href="/competences/${escapeHtml(skill.id)}" class="breadcrumb-link">&larr; Retour à ${escapeHtml(skill.name)}</a>
+        </nav>
+        <h1>Supprimer la compétence</h1>
+      </div>
 
-    <h1>Supprimer la compétence</h1>
+      <div class="editorial-body">
+        <div class="warning-box">
+          <p class="warning-box-title">Attention : cette action est irréversible.</p>
+          <p>
+            Vous êtes sur le point de supprimer la compétence <strong>${escapeHtml(skill.name)}</strong>.
+          </p>
+          <p class="page-lead">
+            ${countText} Toutes les données associées (séances, notes, badge éventuel) seront effacées sans possibilité de récupération.
+          </p>
+        </div>
 
-    <div class="warning-box" style="border: 1.5px solid var(--orange); background-color: var(--sable); border-radius: var(--rayon-bouton); padding: var(--espace-3); margin-bottom: var(--espace-3);">
-      <p style="font-weight: 600; margin-bottom: var(--espace-1); color: var(--texte);">Attention : cette action est irréversible.</p>
-      <p style="margin-bottom: var(--espace-2);">
-        Vous êtes sur le point de supprimer la compétence <strong>${escapeHtml(skill.name)}</strong>.
-      </p>
-      <p style="color: var(--texte-secondaire); margin-bottom: 0;">
-        ${countText} Toutes les données associées (séances, notes, badge éventuel) seront effacées sans possibilité de récupération.
-      </p>
+        <form method="POST" action="/competences/${escapeHtml(skill.id)}/supprimer" class="form-actions">
+          ${renderCsrfInput(state.csrfToken)}
+          <button type="submit" class="btn btn-danger">Supprimer définitivement cette compétence</button>
+          <a href="/competences/${escapeHtml(skill.id)}" class="btn btn-secondary">Annuler</a>
+        </form>
+      </div>
     </div>
-
-    <form method="POST" action="/competences/${escapeHtml(skill.id)}/supprimer" style="display: flex; gap: var(--espace-2); align-items: center; flex-wrap: wrap;">
-      ${renderCsrfInput(state.csrfToken)}
-      <button type="submit" class="btn btn-primary" style="background-color: var(--charbon); color: var(--creme); border-color: var(--charbon);">Supprimer définitivement cette compétence</button>
-      <a href="/competences/${escapeHtml(skill.id)}" class="btn btn-secondary">Annuler</a>
-    </form>
   `;
 
   return renderLayout({

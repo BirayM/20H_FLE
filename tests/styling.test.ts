@@ -600,6 +600,7 @@ describe("Phase 2 - Fondations du Système de Design", () => {
       expect(detailRes.text).toContain('aria-valuemin="0"');
       expect(detailRes.text).toContain('aria-valuemax="20"');
       expect(detailRes.text).toContain('aria-label="Progression vers 20 heures"');
+      expect(detailRes.text).toContain('id="ajouter-seance"');
     });
   });
 });

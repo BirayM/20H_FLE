@@ -309,6 +309,9 @@ describe("Routes HTTP User Story 1 (Phase 3 - T009)", () => {
 
     expect(listRes.status).toBe(200);
     expect(listRes.text).toContain("Expression orale B1");
+    expect(listRes.text).toContain(`href="${location}/focus"`);
+    expect(listRes.text).toContain(`href="${location}/supprimer"`);
+    expect(listRes.text).toContain('aria-label="Supprimer Expression orale B1"');
   });
 });
 

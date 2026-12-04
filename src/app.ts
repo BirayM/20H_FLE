@@ -64,6 +64,11 @@ export function createApp(): Express {
   // Sécurité défensive : désactivation de l'en-tête X-Powered-By (Principe IV)
   app.disable("x-powered-by");
 
+  const isDevMode =
+    process.env.NODE_ENV !== "production" &&
+    process.env.NODE_ENV !== "test" &&
+    !process.env.VITEST;
+
   // Distribution des actifs statiques locaux (CSS applicatif, polices WOFF2)
   app.use(
     express.static(path.join(process.cwd(), "public"), {
@@ -71,7 +76,10 @@ export function createApp(): Express {
         if (filePath.endsWith(".woff2")) {
           res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
         } else if (filePath.endsWith(".css")) {
-          res.setHeader("Cache-Control", "public, max-age=3600");
+          res.setHeader(
+            "Cache-Control",
+            isDevMode ? "no-cache" : "public, max-age=3600"
+          );
         }
       },
     })
@@ -82,7 +90,10 @@ export function createApp(): Express {
     "/tokens.css",
     express.static(path.join(process.cwd(), "design", "tokens.css"), {
       setHeaders: (res) => {
-        res.setHeader("Cache-Control", "public, max-age=3600");
+        res.setHeader(
+          "Cache-Control",
+          isDevMode ? "no-cache" : "public, max-age=3600"
+        );
       },
     })
   );

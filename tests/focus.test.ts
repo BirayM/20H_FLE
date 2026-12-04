@@ -528,6 +528,24 @@ describe("Minuteur Focus Plein Écran - User Story 1 (005-focus-timer-sessions)"
           )
         ).toBeNull();
       });
+
+      it("génère toujours un identifiant UUID v4 valide via generateClientSessionId et empêche beforeunload de réécrire une séance purgée", async () => {
+        const clientModule = await import("../src/client/focus-timer.js");
+        const fs = await import("node:fs/promises");
+        const path = await import("node:path");
+
+        const generatedId = clientModule.generateClientSessionId();
+        expect(generatedId).toMatch(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+        );
+
+        const compiledJs = await fs.readFile(
+          path.join(process.cwd(), "public", "js", "focus-timer.js"),
+          "utf-8"
+        );
+        expect(compiledJs).toContain("isSessionClosed = true");
+        expect(compiledJs).toContain("if (!isSessionClosed)");
+      });
     });
   });
 
