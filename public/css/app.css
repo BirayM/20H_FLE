@@ -131,35 +131,48 @@ a {
   text-underline-offset: 3px;
 }
 
-/* Enveloppe Swiss Editorial pleine largeur (mobile 360px -> grand écran 1920px) */
+/* Enveloppe Swiss Editorial pleine largeur avec contraste affirmé */
 .site-header {
   width: 100%;
-  background-color: var(--fond);
-  border-bottom: var(--filet-fin) solid var(--trait);
+  background-color: var(--fond-inverse);
+  color: var(--texte-inverse);
+  border-bottom: var(--filet-fort) solid var(--charbon);
+  position: relative;
+  z-index: 20;
 }
 
 .header-inner {
   width: 100%;
-  max-width: var(--largeur-conteneur);
+  max-width: var(--largeur-max-edito);
   margin-inline: auto;
   padding: var(--espace-2) var(--gouttiere);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--espace-1) var(--espace-3);
+  gap: var(--espace-2) var(--espace-4);
+}
+
+@media (min-width: 48em) {
+  .header-inner {
+    padding: var(--espace-3) var(--gouttiere);
+  }
 }
 
 .site-brand {
   font-family: var(--police-interface);
-  font-size: var(--taille-interface);
+  font-size: clamp(1.15rem, 1rem + 0.45vw, 1.4rem);
   font-weight: var(--graisse-titre);
-  color: var(--texte);
+  color: var(--texte-inverse);
   text-decoration: none;
-  letter-spacing: var(--approche-annotation);
+  letter-spacing: var(--approche-titre);
   display: inline-flex;
   align-items: center;
   min-height: var(--cible-tactile-min);
+}
+
+.site-brand:hover {
+  color: var(--sable);
 }
 
 .site-nav {
@@ -175,11 +188,11 @@ a {
   list-style: none;
   margin: 0;
   padding: 0;
-  gap: var(--espace-1) var(--espace-3);
+  gap: var(--espace-1) var(--espace-4);
 }
 
 .nav-link {
-  color: var(--texte);
+  color: var(--texte-inverse);
   text-decoration: none;
   font-family: var(--police-interface);
   font-size: var(--taille-interface);
@@ -187,16 +200,21 @@ a {
   display: inline-flex;
   align-items: center;
   min-height: var(--cible-tactile-min);
+  padding: var(--espace-0) var(--espace-1);
 }
 
 .nav-link:hover {
+  color: var(--sable);
   text-decoration: underline;
   text-decoration-thickness: var(--filet-fort);
+  text-underline-offset: 4px;
 }
 
 .nav-link[aria-current="page"] {
+  color: var(--sable);
   text-decoration: underline;
   text-decoration-thickness: var(--filet-fort);
+  text-underline-offset: 4px;
 }
 
 .nav-logout-form {
@@ -206,9 +224,30 @@ a {
   padding: 0;
 }
 
+.nav-logout-btn {
+  min-height: 36px;
+  padding: var(--espace-0) var(--espace-2);
+  font-size: var(--taille-indication);
+  background-color: transparent;
+  color: var(--texte-inverse);
+  border-color: var(--sable);
+}
+
+.nav-logout-btn:hover {
+  background-color: var(--sable);
+  color: var(--charbon);
+  border-color: var(--sable);
+}
+
+@media (max-width: 28em) {
+  .nav-logout-btn {
+    min-height: var(--cible-tactile-min);
+  }
+}
+
 .site-main {
   width: 100%;
-  max-width: var(--largeur-conteneur);
+  max-width: var(--largeur-max-edito);
   margin-inline: auto;
   padding: var(--espace-3) var(--gouttiere) var(--espace-5);
 }
@@ -226,20 +265,22 @@ a {
 
 .site-footer {
   width: 100%;
-  border-top: var(--filet-fin) solid var(--trait);
-  background-color: var(--fond);
+  background-color: var(--fond-inverse);
+  color: var(--texte-inverse);
+  border-top: var(--filet-fort) solid var(--charbon);
+  margin-top: auto;
 }
 
 .footer-inner {
   width: 100%;
-  max-width: var(--largeur-conteneur);
+  max-width: var(--largeur-max-edito);
   margin-inline: auto;
-  padding: var(--espace-3) var(--gouttiere);
-  padding-bottom: max(var(--espace-3), env(safe-area-inset-bottom));
+  padding: var(--espace-4) var(--gouttiere);
+  padding-bottom: max(var(--espace-4), env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--espace-1);
+  gap: var(--espace-2);
 }
 
 @media (min-width: 48em) {
@@ -247,26 +288,170 @@ a {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    padding-top: var(--espace-5);
+    padding-bottom: max(var(--espace-5), env(safe-area-inset-bottom));
   }
 }
 
 .footer-note,
 .footer-signature {
-  font-size: var(--taille-indication);
-  color: var(--texte-secondaire);
   margin: 0;
   max-width: none;
   text-align: left;
   overflow-wrap: break-word;
 }
 
+.footer-note {
+  font-size: var(--taille-interface);
+  color: var(--sable);
+  letter-spacing: 0.01em;
+}
+
 .footer-signature {
-  font-weight: var(--graisse-interface);
-  color: var(--texte);
-  letter-spacing: 0.02em;
+  font-family: var(--police-interface);
+  font-size: var(--taille-section);
+  font-weight: var(--graisse-titre);
+  color: var(--texte-inverse);
+  letter-spacing: var(--approche-titre);
 }
 
 /* Page d'accueil : composition éditoriale asymétrique Swiss Editorial */
+.home-editorial-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-6);
+  max-width: var(--largeur-max-edito);
+  margin-inline: auto;
+}
+
+.home-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espace-4);
+  align-items: center;
+  padding-top: var(--espace-2);
+}
+
+@media (min-width: 56em) {
+  .home-hero-split {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: var(--espace-6);
+    padding-top: var(--espace-4);
+  }
+}
+
+.home-visual-card {
+  background-color: var(--sable);
+  border-radius: var(--rayon-edito);
+  padding: var(--espace-5) var(--espace-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: left;
+  border: var(--filet-fin) solid var(--charbon);
+}
+
+.visual-card-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+  max-width: 340px;
+}
+
+.visual-card-tag {
+  font-size: var(--taille-indication);
+  font-weight: var(--graisse-titre);
+  text-transform: uppercase;
+  letter-spacing: var(--approche-annotation);
+  color: var(--charbon-doux);
+}
+
+.visual-card-hero-metric {
+  font-family: var(--police-chiffres);
+  font-weight: var(--graisse-chiffres);
+  font-size: clamp(3.5rem, 3rem + 3vw, 5.5rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--charbon);
+  letter-spacing: -0.04em;
+}
+
+.visual-card-caption {
+  font-size: var(--taille-interface);
+  line-height: 1.45;
+  color: var(--charbon);
+  margin: 0;
+}
+
+.home-ledger-section {
+  padding-top: var(--espace-3);
+}
+
+.section-editorial-head {
+  margin-bottom: var(--espace-3);
+}
+
+.section-eyebrow {
+  display: inline-block;
+  font-size: var(--taille-annotation);
+  font-weight: var(--graisse-titre);
+  text-transform: uppercase;
+  letter-spacing: var(--approche-annotation);
+  color: var(--texte-secondaire);
+  margin-bottom: var(--espace-1);
+}
+
+.section-title {
+  font-size: var(--taille-section);
+  font-weight: var(--graisse-titre);
+  line-height: var(--interligne-section);
+  margin-bottom: var(--espace-2);
+}
+
+.editorial-statement {
+  background-color: var(--fond-inverse);
+  color: var(--texte-inverse);
+  border-radius: var(--rayon-edito);
+  padding: var(--espace-5) var(--espace-4);
+  margin-top: var(--espace-4);
+}
+
+@media (min-width: 48em) {
+  .editorial-statement {
+    padding: var(--espace-6) var(--espace-5);
+  }
+}
+
+.statement-inner {
+  max-width: var(--largeur-lecture);
+}
+
+.statement-eyebrow {
+  font-size: var(--taille-indication);
+  font-weight: var(--graisse-titre);
+  text-transform: uppercase;
+  letter-spacing: var(--approche-annotation);
+  color: var(--trait);
+  margin-bottom: var(--espace-2);
+}
+
+.statement-quote {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem);
+  font-weight: var(--graisse-titre);
+  line-height: 1.25;
+  letter-spacing: var(--approche-titre);
+  margin: 0 0 var(--espace-3) 0;
+  color: var(--texte-inverse);
+}
+
+.statement-desc {
+  font-size: var(--taille-texte);
+  line-height: var(--interligne-texte);
+  color: var(--trait);
+  margin: 0;
+  max-width: none;
+}
+
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -852,16 +1037,41 @@ small {
   align-items: center;
   background-color: var(--repos);
   border: var(--filet-fin) solid var(--trait);
-  border-radius: var(--rayon-bouton);
-  padding: var(--espace-3);
+  border-radius: var(--rayon-edito);
+  padding: var(--espace-4);
   margin-bottom: var(--espace-4);
 }
 
 @media (min-width: 48em) {
   .celebration-box {
-    grid-template-columns: 12rem minmax(0, 1fr);
+    grid-template-columns: 9rem minmax(0, 1fr);
     gap: var(--espace-4);
   }
+}
+
+.celebration-seal {
+  background-color: var(--charbon);
+  color: var(--creme);
+  border-radius: var(--rayon-bouton);
+  padding: var(--espace-3) var(--espace-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--espace-0);
+}
+
+.seal-icon {
+  font-size: var(--taille-section);
+  line-height: 1;
+}
+
+.seal-legend {
+  font-size: var(--taille-indication);
+  font-weight: var(--graisse-titre);
+  letter-spacing: var(--approche-annotation);
+  text-transform: uppercase;
 }
 
 .celebration-mascot {

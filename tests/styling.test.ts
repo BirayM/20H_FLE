@@ -603,4 +603,35 @@ describe("Phase 2 - Fondations du Système de Design", () => {
       expect(detailRes.text).toContain('id="ajouter-seance"');
     });
   });
+
+  describe("Phase 9 - Direction artistique Swiss Editorial (Refonte Phase 2)", () => {
+    it("la page d'accueil intègre la carte visuelle éditoriale, le manifeste charbon et le sur-titre 20H-FLE", async () => {
+      const res = await request(app).get("/");
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("home-editorial-container");
+      expect(res.text).toContain("home-visual-card");
+      expect(res.text).toContain("20:00");
+      expect(res.text).toContain("editorial-statement");
+      expect(res.text).toContain("Le progrès ne se décrète pas. Il se construit.");
+      expect(res.text).toContain("home-ledger-section");
+      expect(res.text).toContain("home-eyebrow");
+      expect(res.text).toContain(">20H-FLE<");
+    });
+
+    it("les formulaires de connexion et d'inscription affichent l'eyebrow 20H-FLE sans mention résiduelle de PAWSE", async () => {
+      const [loginRes, registerRes] = await Promise.all([
+        request(app).get("/connexion"),
+        request(app).get("/inscription"),
+      ]);
+
+      expect(loginRes.status).toBe(200);
+      expect(loginRes.text).toContain('<span class="page-eyebrow">20H-FLE</span>');
+      expect(loginRes.text).not.toContain('<span class="page-eyebrow">PAWSE</span>');
+
+      expect(registerRes.status).toBe(200);
+      expect(registerRes.text).toContain('<span class="page-eyebrow">20H-FLE</span>');
+      expect(registerRes.text).not.toContain('<span class="page-eyebrow">PAWSE</span>');
+    });
+  });
 });
