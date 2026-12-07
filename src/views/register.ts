@@ -25,7 +25,7 @@ export function renderRegisterPage(state: RegisterFormState): string {
   const content = `
     <div class="editorial-split">
       <div class="editorial-intro">
-        <span class="page-eyebrow">PAWSE</span>
+        <span class="page-eyebrow">20H-FLE</span>
         <h1>Inscription</h1>
         <p class="page-lead">Créez votre compte apprenant pour suivre vos 20 heures de pratique du français.</p>
       </div>

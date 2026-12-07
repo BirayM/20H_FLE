@@ -23,7 +23,7 @@ export function renderLoginPage(state: LoginFormState): string {
   const content = `
     <div class="editorial-split">
       <div class="editorial-intro">
-        <span class="page-eyebrow">PAWSE</span>
+        <span class="page-eyebrow">20H-FLE</span>
         <h1>Connexion</h1>
         <p class="page-lead">Accédez à votre espace d'apprentissage 20H-FLE.</p>
       </div>

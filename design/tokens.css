@@ -81,6 +81,9 @@
 
   /* Formes et mouvement */
   --rayon-bouton: 4px;
+  --rayon-edito: clamp(20px, 2.5vw, 28px);
+  --rayon-pilule: 9999px;
+  --largeur-max-edito: 1320px;
   --duree-transition: 150ms;
 }
 
