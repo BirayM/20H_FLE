@@ -1,0 +1,5 @@
+project_id             = "be-ai-agent-705f"
+region                 = "europe-west1"
+repository_id          = "fle-20h-registry"
+github_repository      = "BirayM/20H_FLE"
+cloud_run_service_name = "fle-20h-app"

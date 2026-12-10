@@ -9,3 +9,6 @@ coverage/
 *.log
 reports/
 .specify/workflows/runs/
+.terraform/
+*.tfstate
+*.tfstate.*
