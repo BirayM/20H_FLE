@@ -518,6 +518,11 @@ export interface FocusSessionInput {
   client_session_id?: unknown;
   duration_seconds?: unknown;
   notes?: unknown;
+  session_mode?: unknown;
+  pomodoro_format?: unknown;
+  completed_cycles?: unknown;
+  target_cycles?: unknown;
+  break_duration_seconds?: unknown;
 }
 
 /**
@@ -592,10 +597,29 @@ export function addFocusSessionService(
   const rawNotes = typeof input.notes === "string" ? input.notes.trim() : "";
   const notes = rawNotes.length > 0 ? rawNotes.slice(0, 1000) : null;
 
+  const sessionMode = input.session_mode === "POMODORO" ? "POMODORO" : "CLASSIC";
+  const pomodoroFormat = typeof input.pomodoro_format === "string" && input.pomodoro_format.trim().length > 0
+    ? input.pomodoro_format.trim()
+    : null;
+  const completedCycles = typeof input.completed_cycles === "number" || typeof input.completed_cycles === "string"
+    ? Math.max(0, Math.floor(Number(input.completed_cycles) || 0))
+    : 0;
+  const targetCycles = typeof input.target_cycles === "number" || typeof input.target_cycles === "string"
+    ? Math.max(1, Math.floor(Number(input.target_cycles) || 0)) || null
+    : null;
+  const breakDurationSeconds = typeof input.break_duration_seconds === "number" || typeof input.break_duration_seconds === "string"
+    ? Math.max(0, Math.floor(Number(input.break_duration_seconds) || 0))
+    : 0;
+
   const session = createFocusPracticeSession(skill.id, {
     durationSeconds: rawDurationSeconds,
     clientSessionId: rawClientSessionId,
     notes,
+    sessionMode,
+    pomodoroFormat,
+    completedCycles,
+    targetCycles,
+    breakDurationSeconds,
   });
 
   // Déblocage automatique du badge si cap de 72 000 secondes (20h) atteint

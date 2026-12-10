@@ -1573,6 +1573,108 @@ small {
   background-color: var(--charbon-doux);
 }
 
+.focus-cycle-tag {
+  font-family: var(--police-chiffres);
+  font-size: var(--taille-indication);
+  color: var(--texte-secondaire);
+  padding-left: var(--espace-1);
+  border-left: var(--filet-fin) solid var(--trait);
+}
+
+.pomodoro-config-panel {
+  position: absolute;
+  top: 70px;
+  right: var(--gouttiere);
+  background-color: var(--fond);
+  border: var(--filet-fort) solid var(--charbon);
+  border-radius: var(--rayon-edito);
+  padding: var(--espace-4);
+  z-index: 50;
+  max-width: 420px;
+  width: calc(100vw - 2 * var(--gouttiere));
+}
+
+.pomodoro-config-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.config-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-0);
+}
+
+.config-legend {
+  font-size: var(--taille-indication);
+  font-weight: var(--graisse-titre);
+  letter-spacing: var(--approche-annotation);
+  text-transform: uppercase;
+  color: var(--texte-secondaire);
+}
+
+.config-title {
+  font-size: var(--taille-sous-section);
+  margin: 0;
+}
+
+.preset-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-1);
+}
+
+.preset-buttons .btn.is-active {
+  background-color: var(--charbon);
+  color: var(--creme);
+}
+
+.custom-durations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espace-1);
+}
+
+.custom-field label,
+.cycles-field label {
+  font-size: var(--taille-indication);
+  margin-bottom: var(--espace-0);
+  color: var(--texte-secondaire);
+}
+
+.custom-field input,
+.cycles-field input {
+  width: 100%;
+  padding: var(--espace-1);
+  font-family: var(--police-chiffres);
+  font-size: var(--taille-interface);
+  border: var(--filet-fin) solid var(--charbon);
+  border-radius: var(--rayon-bouton);
+  background-color: var(--fond);
+}
+
+.pomodoro-options-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.toggle-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1);
+  font-size: var(--taille-interface);
+  cursor: pointer;
+}
+
+.config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  margin-top: var(--espace-1);
+}
+
 .focus-center {
   display: flex;
   align-items: center;
