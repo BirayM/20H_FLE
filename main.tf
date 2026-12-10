@@ -144,7 +144,8 @@ resource "google_cloud_run_v2_service" "app" {
     }
 
     containers {
-      image = "${var.region}-docker.pkg.dev/${var.project_id}/${var.repository_id}/app:latest"
+      # Image bootstrap publique Google pour l'initialisation du service avant le premier déploiement CI/CD
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
 
       resources {
         limits = {
