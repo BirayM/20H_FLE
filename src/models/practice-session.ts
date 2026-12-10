@@ -7,6 +7,11 @@ export interface PracticeSession {
   readonly durationMinutes: number;
   readonly durationSeconds?: number | null;
   readonly clientSessionId?: string | null;
+  readonly sessionMode?: string;
+  readonly pomodoroFormat?: string | null;
+  readonly completedCycles?: number;
+  readonly targetCycles?: number | null;
+  readonly breakDurationSeconds?: number;
   readonly sessionDate: string;
   readonly notes: string | null;
   readonly createdAt: string;
@@ -19,6 +24,11 @@ interface PracticeSessionRow {
   duration_minutes: number;
   duration_seconds: number | null;
   client_session_id: string | null;
+  session_mode?: string | null;
+  pomodoro_format?: string | null;
+  completed_cycles?: number | null;
+  target_cycles?: number | null;
+  break_duration_seconds?: number | null;
   session_date: string;
   notes: string | null;
   created_at: string;
@@ -32,6 +42,11 @@ function mapRowToSession(row: PracticeSessionRow): PracticeSession {
     durationMinutes: Number(row.duration_minutes),
     durationSeconds: row.duration_seconds != null ? Number(row.duration_seconds) : null,
     clientSessionId: row.client_session_id ?? null,
+    sessionMode: row.session_mode ?? "CLASSIC",
+    pomodoroFormat: row.pomodoro_format ?? null,
+    completedCycles: Number(row.completed_cycles ?? 0),
+    targetCycles: row.target_cycles != null ? Number(row.target_cycles) : null,
+    breakDurationSeconds: Number(row.break_duration_seconds ?? 0),
     sessionDate: row.session_date,
     notes: row.notes,
     createdAt: row.created_at,
@@ -88,6 +103,11 @@ export function createFocusPracticeSession(
     clientSessionId: string;
     notes?: string | null;
     sessionDate?: string;
+    sessionMode?: string;
+    pomodoroFormat?: string | null;
+    completedCycles?: number;
+    targetCycles?: number | null;
+    breakDurationSeconds?: number;
   }
 ): PracticeSession {
   const db = getDatabase();
@@ -96,6 +116,11 @@ export function createFocusPracticeSession(
   const sessionDate = data.sessionDate ?? now.slice(0, 10);
   const rawNotes = data.notes?.trim();
   const notes = rawNotes && rawNotes.length > 0 ? rawNotes.slice(0, 1000) : null;
+  const sessionMode = data.sessionMode ?? "CLASSIC";
+  const pomodoroFormat = data.pomodoroFormat ?? null;
+  const completedCycles = data.completedCycles ?? 0;
+  const targetCycles = data.targetCycles ?? null;
+  const breakDurationSeconds = data.breakDurationSeconds ?? 0;
 
   // Calcul dérivé des minutes avec minimum de 1 si >= 30s
   let durationMinutes = Math.round(data.durationSeconds / 60);
@@ -104,9 +129,24 @@ export function createFocusPracticeSession(
   }
 
   const stmt = db.prepare(
-    "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_date, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO practice_sessions (id, skill_id, duration_minutes, duration_seconds, client_session_id, session_mode, pomodoro_format, completed_cycles, target_cycles, break_duration_seconds, session_date, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   );
-  stmt.run(id, skillId, durationMinutes, data.durationSeconds, data.clientSessionId, sessionDate, notes, now, now);
+  stmt.run(
+    id,
+    skillId,
+    durationMinutes,
+    data.durationSeconds,
+    data.clientSessionId,
+    sessionMode,
+    pomodoroFormat,
+    completedCycles,
+    targetCycles,
+    breakDurationSeconds,
+    sessionDate,
+    notes,
+    now,
+    now
+  );
 
   return {
     id,
@@ -114,6 +154,11 @@ export function createFocusPracticeSession(
     durationMinutes,
     durationSeconds: data.durationSeconds,
     clientSessionId: data.clientSessionId,
+    sessionMode,
+    pomodoroFormat,
+    completedCycles,
+    targetCycles,
+    breakDurationSeconds,
     sessionDate,
     notes,
     createdAt: now,

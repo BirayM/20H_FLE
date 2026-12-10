@@ -377,6 +377,11 @@ export function createApp(): Express {
         client_session_id: req.body?.client_session_id,
         duration_seconds: req.body?.duration_seconds,
         notes: req.body?.notes,
+        session_mode: req.body?.session_mode,
+        pomodoro_format: req.body?.pomodoro_format,
+        completed_cycles: req.body?.completed_cycles,
+        target_cycles: req.body?.target_cycles,
+        break_duration_seconds: req.body?.break_duration_seconds,
       });
 
       if (result.notFound) {

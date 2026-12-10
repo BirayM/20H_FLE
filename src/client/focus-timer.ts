@@ -3,11 +3,58 @@
  * Respect strict des Principes I, III, V et VII de la Constitution.
  */
 
+export type SessionMode = "CLASSIC" | "POMODORO";
+export type PomodoroPhase = "WORK" | "SHORT_BREAK" | "LONG_BREAK";
+export type PomodoroPreset = "CLASSIC" | "INTENSIVE" | "DEEP" | "CUSTOM";
+
 export type FocusState =
   | "FOCUS_RUNNING"
   | "PAUSED_MANUAL"
   | "BREAK_RUNNING"
-  | "SESSION_REVIEW";
+  | "SESSION_REVIEW"
+  | "POMO_WORK_RUNNING"
+  | "POMO_WORK_PAUSED"
+  | "POMO_BREAK_SHORT"
+  | "POMO_BREAK_LONG"
+  | "PHASE_AWAITING_BREAK"
+  | "PHASE_AWAITING_WORK";
+
+export interface PomodoroConfig {
+  preset: PomodoroPreset;
+  workDurationSeconds: number;
+  shortBreakDurationSeconds: number;
+  longBreakDurationSeconds: number;
+  cyclesBeforeLongBreak: number;
+  autoTransitions: boolean;
+  soundEnabled: boolean;
+}
+
+export const POMODORO_PRESETS: Record<Exclude<PomodoroPreset, "CUSTOM">, { work: number; shortBreak: number; longBreak: number }> = {
+  CLASSIC: {
+    work: 25 * 60,
+    shortBreak: 5 * 60,
+    longBreak: 15 * 60,
+  },
+  INTENSIVE: {
+    work: 50 * 60,
+    shortBreak: 10 * 60,
+    longBreak: 20 * 60,
+  },
+  DEEP: {
+    work: 90 * 60,
+    shortBreak: 15 * 60,
+    longBreak: 30 * 60,
+  },
+};
+
+export interface PomodoroCycleState {
+  currentCycle: number;
+  completedCycles: number;
+  currentPhase: PomodoroPhase;
+  phaseTargetSeconds: number;
+  phaseElapsedSeconds: number;
+  phaseSegmentStartTime: number | null;
+}
 
 export type FocusEvent =
   | { type: "PAUSE_TOGGLE"; nowMs?: number }
@@ -18,17 +65,29 @@ export type FocusEvent =
   | { type: "TOGGLE_DEEP_FOCUS"; nowMs?: number }
   | { type: "EXIT_DEEP_FOCUS"; nowMs?: number }
   | { type: "SUBMIT_SESSION" }
-  | { type: "ABANDON_SESSION" };
+  | { type: "ABANDON_SESSION" }
+  | { type: "START_POMODORO"; config?: Partial<PomodoroConfig>; nowMs?: number }
+  | { type: "START_CLASSIC"; nowMs?: number }
+  | { type: "START_BREAK"; nowMs?: number }
+  | { type: "START_NEXT_CYCLE"; nowMs?: number }
+  | { type: "TICK"; nowMs?: number }
+  | { type: "INTERRUPT_SESSION"; nowMs?: number };
 
 export interface LocalFocusState {
   sessionId: string;
   skillId: string;
+  mode: SessionMode;
   state: FocusState;
   workAccumulatedSeconds: number;
   breakAccumulatedSeconds: number;
   currentSegmentStartTime: number | null;
   isDeepFocus: boolean;
   lastUpdatedAt: number;
+  pomodoroConfig?: PomodoroConfig;
+  pomodoroCycle?: PomodoroCycleState;
+  lastSoundPlayedId?: string | null;
+  leaderTabId?: string | null;
+  leaderHeartbeat?: number | null;
 }
 
 /**
@@ -78,7 +137,7 @@ export function shouldHandleSpaceShortcut(targetTagName?: string | null): boolea
  * Calcule la durée de travail nette cumulée avec dérive temporelle strictement égale à zéro (SC-001).
  */
 export function getElapsedWorkSeconds(state: LocalFocusState, nowMs: number = Date.now()): number {
-  if (state.state === "FOCUS_RUNNING" && state.currentSegmentStartTime !== null) {
+  if ((state.state === "FOCUS_RUNNING" || state.state === "POMO_WORK_RUNNING") && state.currentSegmentStartTime !== null) {
     const elapsed = Math.max(0, Math.floor((nowMs - state.currentSegmentStartTime) / 1000));
     return state.workAccumulatedSeconds + elapsed;
   }
@@ -89,11 +148,35 @@ export function getElapsedWorkSeconds(state: LocalFocusState, nowMs: number = Da
  * Calcule la durée de pause cumulée avec dérive temporelle strictement égale à zéro (SC-002).
  */
 export function getElapsedBreakSeconds(state: LocalFocusState, nowMs: number = Date.now()): number {
-  if (state.state === "BREAK_RUNNING" && state.currentSegmentStartTime !== null) {
+  if (
+    (state.state === "BREAK_RUNNING" || state.state === "POMO_BREAK_SHORT" || state.state === "POMO_BREAK_LONG") &&
+    state.currentSegmentStartTime !== null
+  ) {
     const elapsed = Math.max(0, Math.floor((nowMs - state.currentSegmentStartTime) / 1000));
     return state.breakAccumulatedSeconds + elapsed;
   }
   return state.breakAccumulatedSeconds;
+}
+
+/**
+ * Calcule le temps restant en secondes dans la phase Pomodoro active.
+ */
+export function getPomodoroPhaseRemainingSeconds(state: LocalFocusState, nowMs: number = Date.now()): number {
+  if (!state.pomodoroCycle) {
+    return 0;
+  }
+  const cycle = state.pomodoroCycle;
+  if (
+    (state.state === "POMO_WORK_RUNNING" ||
+      state.state === "POMO_BREAK_SHORT" ||
+      state.state === "POMO_BREAK_LONG") &&
+    cycle.phaseSegmentStartTime !== null
+  ) {
+    const currentSegment = Math.max(0, Math.floor((nowMs - cycle.phaseSegmentStartTime) / 1000));
+    const totalElapsed = cycle.phaseElapsedSeconds + currentSegment;
+    return Math.max(0, cycle.phaseTargetSeconds - totalElapsed);
+  }
+  return Math.max(0, cycle.phaseTargetSeconds - cycle.phaseElapsedSeconds);
 }
 
 /**
@@ -107,6 +190,57 @@ export function transitionFocusState(
   const currentNow = "nowMs" in event && typeof event.nowMs === "number" ? event.nowMs : nowMs;
 
   switch (event.type) {
+    case "START_CLASSIC": {
+      return {
+        ...state,
+        mode: "CLASSIC",
+        state: "FOCUS_RUNNING",
+        currentSegmentStartTime: currentNow,
+        lastUpdatedAt: currentNow,
+      };
+    }
+
+    case "START_POMODORO": {
+      const preset: PomodoroPreset = event.config?.preset ?? "CLASSIC";
+      const presetValues = preset !== "CUSTOM" ? POMODORO_PRESETS[preset] : POMODORO_PRESETS.CLASSIC;
+
+      const workDurationSeconds = event.config?.workDurationSeconds ?? presetValues.work;
+      const shortBreakDurationSeconds = event.config?.shortBreakDurationSeconds ?? presetValues.shortBreak;
+      const longBreakDurationSeconds = event.config?.longBreakDurationSeconds ?? presetValues.longBreak;
+      const cyclesBeforeLongBreak = event.config?.cyclesBeforeLongBreak ?? 4;
+      const autoTransitions = event.config?.autoTransitions ?? false;
+      const soundEnabled = event.config?.soundEnabled ?? true;
+
+      const config: PomodoroConfig = {
+        preset,
+        workDurationSeconds,
+        shortBreakDurationSeconds,
+        longBreakDurationSeconds,
+        cyclesBeforeLongBreak,
+        autoTransitions,
+        soundEnabled,
+      };
+
+      const cycleState: PomodoroCycleState = {
+        currentCycle: 1,
+        completedCycles: 0,
+        currentPhase: "WORK",
+        phaseTargetSeconds: workDurationSeconds,
+        phaseElapsedSeconds: 0,
+        phaseSegmentStartTime: currentNow,
+      };
+
+      return {
+        ...state,
+        mode: "POMODORO",
+        state: "POMO_WORK_RUNNING",
+        pomodoroConfig: config,
+        pomodoroCycle: cycleState,
+        currentSegmentStartTime: currentNow,
+        lastUpdatedAt: currentNow,
+      };
+    }
+
     case "PAUSE_TOGGLE": {
       if (state.state === "FOCUS_RUNNING") {
         const elapsed = state.currentSegmentStartTime !== null
@@ -126,8 +260,177 @@ export function transitionFocusState(
           currentSegmentStartTime: currentNow,
           lastUpdatedAt: currentNow,
         };
+      } else if (state.state === "POMO_WORK_RUNNING") {
+        const elapsed = state.currentSegmentStartTime !== null
+          ? Math.max(0, Math.floor((currentNow - state.currentSegmentStartTime) / 1000))
+          : 0;
+        const cycle = state.pomodoroCycle;
+        return {
+          ...state,
+          state: "POMO_WORK_PAUSED",
+          workAccumulatedSeconds: state.workAccumulatedSeconds + elapsed,
+          currentSegmentStartTime: null,
+          pomodoroCycle: cycle
+            ? {
+                ...cycle,
+                phaseElapsedSeconds: cycle.phaseElapsedSeconds + elapsed,
+                phaseSegmentStartTime: null,
+              }
+            : undefined,
+          lastUpdatedAt: currentNow,
+        };
+      } else if (state.state === "POMO_WORK_PAUSED") {
+        const cycle = state.pomodoroCycle;
+        return {
+          ...state,
+          state: "POMO_WORK_RUNNING",
+          currentSegmentStartTime: currentNow,
+          pomodoroCycle: cycle
+            ? {
+                ...cycle,
+                phaseSegmentStartTime: currentNow,
+              }
+            : undefined,
+          lastUpdatedAt: currentNow,
+        };
       }
       return state;
+    }
+
+    case "TICK": {
+      if (state.mode !== "POMODORO" || !state.pomodoroCycle || !state.pomodoroConfig) {
+        return state;
+      }
+      const cycle = state.pomodoroCycle;
+      const cfg = state.pomodoroConfig;
+
+      if (state.state === "POMO_WORK_RUNNING") {
+        const remaining = getPomodoroPhaseRemainingSeconds(state, currentNow);
+        if (remaining <= 0) {
+          const workElapsed = state.currentSegmentStartTime !== null
+            ? Math.max(0, Math.floor((currentNow - state.currentSegmentStartTime) / 1000))
+            : 0;
+          const newWorkAcc = state.workAccumulatedSeconds + workElapsed;
+          const newCompletedCycles = cycle.completedCycles + 1;
+          const isLongBreak = cycle.currentCycle % cfg.cyclesBeforeLongBreak === 0;
+          const nextPhase: PomodoroPhase = isLongBreak ? "LONG_BREAK" : "SHORT_BREAK";
+          const nextTargetSeconds = isLongBreak ? cfg.longBreakDurationSeconds : cfg.shortBreakDurationSeconds;
+
+          if (cfg.autoTransitions) {
+            return {
+              ...state,
+              state: isLongBreak ? "POMO_BREAK_LONG" : "POMO_BREAK_SHORT",
+              workAccumulatedSeconds: newWorkAcc,
+              currentSegmentStartTime: currentNow,
+              pomodoroCycle: {
+                ...cycle,
+                completedCycles: newCompletedCycles,
+                currentPhase: nextPhase,
+                phaseTargetSeconds: nextTargetSeconds,
+                phaseElapsedSeconds: 0,
+                phaseSegmentStartTime: currentNow,
+              },
+              lastUpdatedAt: currentNow,
+            };
+          } else {
+            return {
+              ...state,
+              state: "PHASE_AWAITING_BREAK",
+              workAccumulatedSeconds: newWorkAcc,
+              currentSegmentStartTime: null,
+              pomodoroCycle: {
+                ...cycle,
+                completedCycles: newCompletedCycles,
+                currentPhase: nextPhase,
+                phaseTargetSeconds: nextTargetSeconds,
+                phaseElapsedSeconds: 0,
+                phaseSegmentStartTime: null,
+              },
+              lastUpdatedAt: currentNow,
+            };
+          }
+        }
+      } else if (state.state === "POMO_BREAK_SHORT" || state.state === "POMO_BREAK_LONG") {
+        const remaining = getPomodoroPhaseRemainingSeconds(state, currentNow);
+        if (remaining <= 0) {
+          const breakElapsed = state.currentSegmentStartTime !== null
+            ? Math.max(0, Math.floor((currentNow - state.currentSegmentStartTime) / 1000))
+            : 0;
+          const newBreakAcc = state.breakAccumulatedSeconds + breakElapsed;
+          const wasLongBreak = state.state === "POMO_BREAK_LONG";
+          const nextCycleNum = wasLongBreak ? 1 : cycle.currentCycle + 1;
+
+          if (cfg.autoTransitions) {
+            return {
+              ...state,
+              state: "POMO_WORK_RUNNING",
+              breakAccumulatedSeconds: newBreakAcc,
+              currentSegmentStartTime: currentNow,
+              pomodoroCycle: {
+                ...cycle,
+                currentCycle: nextCycleNum,
+                currentPhase: "WORK",
+                phaseTargetSeconds: cfg.workDurationSeconds,
+                phaseElapsedSeconds: 0,
+                phaseSegmentStartTime: currentNow,
+              },
+              lastUpdatedAt: currentNow,
+            };
+          } else {
+            return {
+              ...state,
+              state: "PHASE_AWAITING_WORK",
+              breakAccumulatedSeconds: newBreakAcc,
+              currentSegmentStartTime: null,
+              pomodoroCycle: {
+                ...cycle,
+                currentCycle: nextCycleNum,
+                currentPhase: "WORK",
+                phaseTargetSeconds: cfg.workDurationSeconds,
+                phaseElapsedSeconds: 0,
+                phaseSegmentStartTime: null,
+              },
+              lastUpdatedAt: currentNow,
+            };
+          }
+        }
+      }
+      return state;
+    }
+
+    case "START_BREAK": {
+      if (state.state !== "PHASE_AWAITING_BREAK" || !state.pomodoroCycle) {
+        return state;
+      }
+      const cycle = state.pomodoroCycle;
+      const isLongBreak = cycle.currentPhase === "LONG_BREAK";
+      return {
+        ...state,
+        state: isLongBreak ? "POMO_BREAK_LONG" : "POMO_BREAK_SHORT",
+        currentSegmentStartTime: currentNow,
+        pomodoroCycle: {
+          ...cycle,
+          phaseSegmentStartTime: currentNow,
+        },
+        lastUpdatedAt: currentNow,
+      };
+    }
+
+    case "START_NEXT_CYCLE": {
+      if (state.state !== "PHASE_AWAITING_WORK" || !state.pomodoroCycle) {
+        return state;
+      }
+      const cycle = state.pomodoroCycle;
+      return {
+        ...state,
+        state: "POMO_WORK_RUNNING",
+        currentSegmentStartTime: currentNow,
+        pomodoroCycle: {
+          ...cycle,
+          phaseSegmentStartTime: currentNow,
+        },
+        lastUpdatedAt: currentNow,
+      };
     }
 
     case "TAKE_BREAK": {
@@ -158,15 +461,29 @@ export function transitionFocusState(
       };
     }
 
-    case "FINISH_SESSION": {
+    case "FINISH_SESSION":
+    case "INTERRUPT_SESSION": {
       let workAcc = state.workAccumulatedSeconds;
-      if (state.state === "FOCUS_RUNNING" && state.currentSegmentStartTime !== null) {
+      if (
+        (state.state === "FOCUS_RUNNING" || state.state === "POMO_WORK_RUNNING") &&
+        state.currentSegmentStartTime !== null
+      ) {
         workAcc += Math.max(0, Math.floor((currentNow - state.currentSegmentStartTime) / 1000));
+      }
+      let breakAcc = state.breakAccumulatedSeconds;
+      if (
+        (state.state === "BREAK_RUNNING" ||
+          state.state === "POMO_BREAK_SHORT" ||
+          state.state === "POMO_BREAK_LONG") &&
+        state.currentSegmentStartTime !== null
+      ) {
+        breakAcc += Math.max(0, Math.floor((currentNow - state.currentSegmentStartTime) / 1000));
       }
       return {
         ...state,
         state: "SESSION_REVIEW",
         workAccumulatedSeconds: workAcc,
+        breakAccumulatedSeconds: breakAcc,
         currentSegmentStartTime: null,
         lastUpdatedAt: currentNow,
       };
@@ -236,7 +553,18 @@ export function validateLocalFocusState(data: unknown, currentSkillId: string): 
     return null;
   }
 
-  const validStates: FocusState[] = ["FOCUS_RUNNING", "PAUSED_MANUAL", "BREAK_RUNNING", "SESSION_REVIEW"];
+  const validStates: FocusState[] = [
+    "FOCUS_RUNNING",
+    "PAUSED_MANUAL",
+    "BREAK_RUNNING",
+    "SESSION_REVIEW",
+    "POMO_WORK_RUNNING",
+    "POMO_WORK_PAUSED",
+    "POMO_BREAK_SHORT",
+    "POMO_BREAK_LONG",
+    "PHASE_AWAITING_BREAK",
+    "PHASE_AWAITING_WORK",
+  ];
   if (typeof obj.state !== "string" || !validStates.includes(obj.state as FocusState)) {
     return null;
   }
@@ -246,15 +574,51 @@ export function validateLocalFocusState(data: unknown, currentSkillId: string): 
       ? obj.currentSegmentStartTime
       : null;
 
+  const mode: SessionMode = obj.mode === "POMODORO" ? "POMODORO" : "CLASSIC";
+
+  let pomodoroConfig: PomodoroConfig | undefined = undefined;
+  if (obj.pomodoroConfig && typeof obj.pomodoroConfig === "object") {
+    const c = obj.pomodoroConfig as Record<string, unknown>;
+    pomodoroConfig = {
+      preset: typeof c.preset === "string" ? (c.preset as PomodoroPreset) : "CLASSIC",
+      workDurationSeconds: Number(c.workDurationSeconds) || 25 * 60,
+      shortBreakDurationSeconds: Number(c.shortBreakDurationSeconds) || 5 * 60,
+      longBreakDurationSeconds: Number(c.longBreakDurationSeconds) || 15 * 60,
+      cyclesBeforeLongBreak: Number(c.cyclesBeforeLongBreak) || 4,
+      autoTransitions: Boolean(c.autoTransitions),
+      soundEnabled: c.soundEnabled !== false,
+    };
+  }
+
+  let pomodoroCycle: PomodoroCycleState | undefined = undefined;
+  if (obj.pomodoroCycle && typeof obj.pomodoroCycle === "object") {
+    const cyc = obj.pomodoroCycle as Record<string, unknown>;
+    pomodoroCycle = {
+      currentCycle: Number(cyc.currentCycle) || 1,
+      completedCycles: Number(cyc.completedCycles) || 0,
+      currentPhase: (cyc.currentPhase as PomodoroPhase) || "WORK",
+      phaseTargetSeconds: Number(cyc.phaseTargetSeconds) || 25 * 60,
+      phaseElapsedSeconds: Number(cyc.phaseElapsedSeconds) || 0,
+      phaseSegmentStartTime:
+        typeof cyc.phaseSegmentStartTime === "number" && !isNaN(cyc.phaseSegmentStartTime)
+          ? cyc.phaseSegmentStartTime
+          : null,
+    };
+  }
+
   return {
     sessionId: obj.sessionId,
     skillId: obj.skillId as string,
+    mode,
     state: obj.state as FocusState,
     workAccumulatedSeconds: Math.floor(obj.workAccumulatedSeconds),
     breakAccumulatedSeconds: Math.floor(obj.breakAccumulatedSeconds),
     currentSegmentStartTime,
     isDeepFocus: Boolean(obj.isDeepFocus),
     lastUpdatedAt: obj.lastUpdatedAt,
+    pomodoroConfig,
+    pomodoroCycle,
+    lastSoundPlayedId: typeof obj.lastSoundPlayedId === "string" ? obj.lastSoundPlayedId : null,
   };
 }
 
@@ -294,6 +658,7 @@ export function createFocusMachine(options: {
   let state: LocalFocusState = {
     sessionId,
     skillId: options.skillId,
+    mode: "CLASSIC",
     state: "FOCUS_RUNNING",
     workAccumulatedSeconds: 0,
     breakAccumulatedSeconds: 0,
@@ -314,12 +679,44 @@ export function createFocusMachine(options: {
     },
     getElapsedWorkSeconds: (nowMs: number = Date.now()): number => getElapsedWorkSeconds(state, nowMs),
     getElapsedBreakSeconds: (nowMs: number = Date.now()): number => getElapsedBreakSeconds(state, nowMs),
+    getPomodoroPhaseRemainingSeconds: (nowMs: number = Date.now()): number => getPomodoroPhaseRemainingSeconds(state, nowMs),
   };
 }
 
 // -------------------------------------------------------------
-// Orchestration Client DOM dans le navigateur (uniquement en environnement window)
+// Synthétiseur Web Audio API et Orchestration Client DOM
 // -------------------------------------------------------------
+
+function playChime(isLongBreak: boolean): void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) {
+      return;
+    }
+    const ctx = new AudioCtx();
+    const freqs = isLongBreak ? [440, 659.25, 880] : [440, 659.25];
+    let startTime = ctx.currentTime + 0.05;
+
+    for (const freq of freqs) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0, startTime);
+      gain.gain.linearRampToValueAtTime(0.12, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + 0.42);
+      startTime += 0.22;
+    }
+  } catch {
+    // Audio non disponible ou bloqué
+  }
+}
 
 function initFocusTimer(): void {
   const root = document.getElementById("focus-app");
@@ -331,6 +728,8 @@ function initFocusTimer(): void {
   const skillName = root.getAttribute("data-skill-name") || "Compétence";
   const initialCumulSeconds = Number(root.getAttribute("data-current-total-seconds") || "0");
   const storageKey = `pawse_focus_${skillId}`;
+  const leaderKey = `pawse_leader_${skillId}`;
+  const tabId = generateClientSessionId();
 
   // Récupération ou initialisation résiliente de l'état (FR-012, FR-014)
   let initialState: LocalFocusState | null = null;
@@ -363,22 +762,49 @@ function initFocusTimer(): void {
 
   const statusBadge = document.getElementById("focus-status-badge");
   const statusText = document.getElementById("focus-status-text");
+  const focusCycleTag = document.getElementById("focus-cycle-tag");
   const btnToggleDeep = document.getElementById("btn-toggle-deep");
+  const btnToggleMode = document.getElementById("btn-toggle-mode");
   const focusChronoDisplay = document.getElementById("focus-chrono-display");
   const btnPauseToggle = document.getElementById("btn-pause-toggle");
   const btnTakeBreak = document.getElementById("btn-take-break");
   const btnFinishFocus = document.getElementById("btn-finish-focus");
 
+  const breakLabel = document.querySelector(".break-label") as HTMLElement | null;
+  const breakMessage = document.querySelector(".break-message") as HTMLElement | null;
   const breakChronoDisplay = document.getElementById("break-chrono-display");
   const btnResumeWork = document.getElementById("btn-resume-work");
   const btnFinishDay = document.getElementById("btn-finish-day");
+
+  // Panneau de configuration Pomodoro
+  const pomodoroConfigPanel = document.getElementById("pomodoro-config-panel");
+  const btnPresetClassic = document.getElementById("preset-btn-classic");
+  const btnPresetIntensive = document.getElementById("preset-btn-intensive");
+  const btnPresetDeep = document.getElementById("preset-btn-deep");
+  const btnPresetCustom = document.getElementById("preset-btn-custom");
+  const customDurationsRow = document.getElementById("custom-durations-row");
+  const inputCustomWork = document.getElementById("input-custom-work") as HTMLInputElement | null;
+  const inputCustomShort = document.getElementById("input-custom-short") as HTMLInputElement | null;
+  const inputCustomLong = document.getElementById("input-custom-long") as HTMLInputElement | null;
+  const inputCyclesCount = document.getElementById("input-cycles-count") as HTMLInputElement | null;
+  const checkboxAutoTransition = document.getElementById("checkbox-auto-transition") as HTMLInputElement | null;
+  const checkboxSound = document.getElementById("checkbox-sound") as HTMLInputElement | null;
+  const btnStartPomodoroLaunch = document.getElementById("btn-start-pomodoro-launch");
+  const btnSwitchToClassic = document.getElementById("btn-switch-to-classic");
 
   const reviewWarningShort = document.getElementById("review-warning-short");
   const formSaveFocus = document.getElementById("form-save-focus") as HTMLFormElement | null;
   const inputClientSessionId = document.getElementById("input-client-session-id") as HTMLInputElement | null;
   const inputDurationSeconds = document.getElementById("input-duration-seconds") as HTMLInputElement | null;
+  const inputSessionMode = document.getElementById("input-session-mode") as HTMLInputElement | null;
+  const inputPomodoroFormat = document.getElementById("input-pomodoro-format") as HTMLInputElement | null;
+  const inputCompletedCycles = document.getElementById("input-completed-cycles") as HTMLInputElement | null;
+  const inputTargetCycles = document.getElementById("input-target-cycles") as HTMLInputElement | null;
+  const inputBreakDurationSeconds = document.getElementById("input-break-duration-seconds") as HTMLInputElement | null;
   const reviewDurationText = document.getElementById("review-duration-text");
   const reviewTotalText = document.getElementById("review-total-text");
+  const reviewStatCycles = document.getElementById("review-stat-cycles");
+  const reviewCyclesText = document.getElementById("review-cycles-text");
   const btnReviewResume = document.getElementById("btn-review-resume");
   const btnReviewAbandon = document.getElementById("btn-review-abandon");
   const btnAbandonFocus = document.getElementById("btn-abandon-focus");
@@ -386,6 +812,28 @@ function initFocusTimer(): void {
   let previousAnnouncedState: FocusState | null = null;
   let isSessionClosed = false;
   let tickCount = 0;
+  let selectedPreset: PomodoroPreset = "CLASSIC";
+
+  function checkIsLeader(): boolean {
+    const now = Date.now();
+    try {
+      const raw = window.localStorage.getItem(leaderKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.tabId === tabId) {
+          window.localStorage.setItem(leaderKey, JSON.stringify({ tabId, heartbeat: now }));
+          return true;
+        }
+        if (now - parsed.heartbeat < 1500) {
+          return false;
+        }
+      }
+      window.localStorage.setItem(leaderKey, JSON.stringify({ tabId, heartbeat: now }));
+      return true;
+    } catch {
+      return true;
+    }
+  }
 
   function persist(): void {
     if (isSessionClosed) {
@@ -394,7 +842,7 @@ function initFocusTimer(): void {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(machine.getState()));
     } catch {
-      // Ignorer si localStorage désactivé en mode privé restreint
+      // Ignorer si localStorage restreint
     }
   }
 
@@ -402,6 +850,7 @@ function initFocusTimer(): void {
     isSessionClosed = true;
     try {
       window.localStorage.removeItem(storageKey);
+      window.localStorage.removeItem(leaderKey);
     } catch {
       // Ignorer
     }
@@ -413,13 +862,17 @@ function initFocusTimer(): void {
     }
     previousAnnouncedState = state;
 
-    if (state === "FOCUS_RUNNING") {
+    if (state === "FOCUS_RUNNING" || state === "POMO_WORK_RUNNING") {
       announcer.textContent = "Reprise du travail de concentration.";
-    } else if (state === "PAUSED_MANUAL") {
+    } else if (state === "PAUSED_MANUAL" || state === "POMO_WORK_PAUSED") {
       const minutes = Math.floor(workSec / 60);
       announcer.textContent = `Séance en pause manuelle. Temps de travail : ${minutes} minutes.`;
-    } else if (state === "BREAK_RUNNING") {
+    } else if (state === "BREAK_RUNNING" || state === "POMO_BREAK_SHORT" || state === "POMO_BREAK_LONG") {
       announcer.textContent = "Pause structurée démarrée.";
+    } else if (state === "PHASE_AWAITING_BREAK") {
+      announcer.textContent = "Phase de travail terminée. En attente du démarrage de la pause.";
+    } else if (state === "PHASE_AWAITING_WORK") {
+      announcer.textContent = "Pause terminée. En attente de la reprise du travail.";
     } else if (state === "SESSION_REVIEW") {
       announcer.textContent = `Séance terminée. Durée totale de travail : ${formatDurationText(workSec)}. Récapitulatif affiché.`;
     }
@@ -430,7 +883,7 @@ function initFocusTimer(): void {
     const workSec = machine.getElapsedWorkSeconds();
     const breakSec = machine.getElapsedBreakSeconds();
 
-    // Gestion du mode Deep Focus (FR-010, FR-011)
+    // Gestion du mode Deep Focus
     if (s.isDeepFocus) {
       root?.classList.add("is-deep-focus");
       if (btnToggleDeep) {
@@ -445,44 +898,115 @@ function initFocusTimer(): void {
       }
     }
 
-    // Gestion de la visibilité des écrans selon l'état de la machine
-    if (s.state === "FOCUS_RUNNING" || s.state === "PAUSED_MANUAL") {
+    // Bouton de bascule de mode
+    if (btnToggleMode) {
+      btnToggleMode.textContent = s.mode === "POMODORO" ? "Mode : Pomodoro" : "Mode : Libre";
+    }
+
+    // Gestion des écrans selon l'état de la machine
+    if (
+      s.state === "FOCUS_RUNNING" ||
+      s.state === "PAUSED_MANUAL" ||
+      s.state === "POMO_WORK_RUNNING" ||
+      s.state === "POMO_WORK_PAUSED" ||
+      s.state === "PHASE_AWAITING_BREAK"
+    ) {
       screenFocus?.classList.remove("hidden");
       screenBreak?.classList.add("hidden");
       screenReview?.classList.add("hidden");
 
-      if (focusChronoDisplay) {
-        focusChronoDisplay.textContent = formatTimeHHMMSS(workSec);
-      }
-
-      if (btnPauseToggle) {
-        btnPauseToggle.textContent = s.state === "PAUSED_MANUAL" ? "Reprendre" : "Pause";
-      }
-
-      if (statusText) {
-        statusText.textContent = s.state === "PAUSED_MANUAL" ? "En pause" : "En cours";
+      if (s.mode === "POMODORO") {
+        const remaining = machine.getPomodoroPhaseRemainingSeconds();
+        if (focusChronoDisplay) {
+          focusChronoDisplay.textContent = formatTimeMMSS(remaining);
+        }
+        if (focusCycleTag && s.pomodoroCycle && s.pomodoroConfig) {
+          focusCycleTag.textContent = `Cycle ${s.pomodoroCycle.currentCycle} / ${s.pomodoroConfig.cyclesBeforeLongBreak}`;
+          focusCycleTag.classList.remove("hidden");
+        }
+        if (s.state === "PHASE_AWAITING_BREAK") {
+          if (btnPauseToggle) {
+            btnPauseToggle.textContent = "Démarrer la pause";
+          }
+          if (statusText) {
+            statusText.textContent = "Cycle terminé";
+          }
+        } else {
+          if (btnPauseToggle) {
+            btnPauseToggle.textContent = s.state === "POMO_WORK_PAUSED" ? "Reprendre" : "Pause";
+          }
+          if (statusText) {
+            statusText.textContent = s.state === "POMO_WORK_PAUSED" ? "En pause" : "En cours";
+          }
+        }
+        document.title = `${formatTimeMMSS(remaining)} (Cycle ${s.pomodoroCycle?.currentCycle ?? 1}) - ${skillName} | PAWSE`;
+      } else {
+        if (focusChronoDisplay) {
+          focusChronoDisplay.textContent = formatTimeHHMMSS(workSec);
+        }
+        if (focusCycleTag) {
+          focusCycleTag.classList.add("hidden");
+        }
+        if (btnPauseToggle) {
+          btnPauseToggle.textContent = s.state === "PAUSED_MANUAL" ? "Reprendre" : "Pause";
+        }
+        if (statusText) {
+          statusText.textContent = s.state === "PAUSED_MANUAL" ? "En pause" : "En cours";
+        }
+        document.title = `${formatTimeHHMMSS(workSec)} - ${skillName} | PAWSE`;
       }
 
       if (statusBadge) {
-        if (s.state === "PAUSED_MANUAL") {
+        if (s.state === "PAUSED_MANUAL" || s.state === "POMO_WORK_PAUSED" || s.state === "PHASE_AWAITING_BREAK") {
           statusBadge.classList.add("is-paused");
         } else {
           statusBadge.classList.remove("is-paused");
         }
       }
-
-      // Titre dynamique de l'onglet (FR-023)
-      document.title = `${formatTimeHHMMSS(workSec)} - ${skillName} | PAWSE`;
-    } else if (s.state === "BREAK_RUNNING") {
+    } else if (
+      s.state === "BREAK_RUNNING" ||
+      s.state === "POMO_BREAK_SHORT" ||
+      s.state === "POMO_BREAK_LONG" ||
+      s.state === "PHASE_AWAITING_WORK"
+    ) {
       screenFocus?.classList.add("hidden");
       screenBreak?.classList.remove("hidden");
       screenReview?.classList.add("hidden");
 
-      if (breakChronoDisplay) {
-        breakChronoDisplay.textContent = formatTimeMMSS(breakSec);
+      if (s.mode === "POMODORO") {
+        const remaining = machine.getPomodoroPhaseRemainingSeconds();
+        if (breakChronoDisplay) {
+          breakChronoDisplay.textContent = formatTimeMMSS(remaining);
+        }
+        if (breakLabel) {
+          breakLabel.textContent = s.state === "POMO_BREAK_LONG" ? "PAUSE LONGUE" : "PAUSE COURTE";
+        }
+        if (breakMessage) {
+          breakMessage.textContent =
+            s.state === "PHASE_AWAITING_WORK"
+              ? "Pause terminée. Prêt à reprendre ?"
+              : "Prenez un moment pour respirer";
+        }
+        if (btnResumeWork) {
+          btnResumeWork.textContent =
+            s.state === "PHASE_AWAITING_WORK" ? "Lancer le cycle suivant" : "Reprendre le travail";
+        }
+        document.title = `Pause (${formatTimeMMSS(remaining)}) - ${skillName} | PAWSE`;
+      } else {
+        if (breakChronoDisplay) {
+          breakChronoDisplay.textContent = formatTimeMMSS(breakSec);
+        }
+        if (breakLabel) {
+          breakLabel.textContent = "PAUSE STRUCTURÉE";
+        }
+        if (breakMessage) {
+          breakMessage.textContent = "Prenez un moment pour respirer";
+        }
+        if (btnResumeWork) {
+          btnResumeWork.textContent = "Reprendre le travail";
+        }
+        document.title = `Pause (${formatTimeMMSS(breakSec)}) - ${skillName} | PAWSE`;
       }
-
-      document.title = `Pause (${formatTimeMMSS(breakSec)}) - ${skillName} | PAWSE`;
     } else if (s.state === "SESSION_REVIEW") {
       screenFocus?.classList.add("hidden");
       screenBreak?.classList.add("hidden");
@@ -504,6 +1028,21 @@ function initFocusTimer(): void {
         if (inputDurationSeconds) {
           inputDurationSeconds.value = String(finalWorkSec);
         }
+        if (inputSessionMode) {
+          inputSessionMode.value = s.mode;
+        }
+        if (inputPomodoroFormat) {
+          inputPomodoroFormat.value = s.pomodoroConfig?.preset ?? "";
+        }
+        if (inputCompletedCycles) {
+          inputCompletedCycles.value = String(s.pomodoroCycle?.completedCycles ?? 0);
+        }
+        if (inputTargetCycles) {
+          inputTargetCycles.value = String(s.pomodoroConfig?.cyclesBeforeLongBreak ?? 4);
+        }
+        if (inputBreakDurationSeconds) {
+          inputBreakDurationSeconds.value = String(s.breakAccumulatedSeconds);
+        }
         if (reviewDurationText) {
           reviewDurationText.textContent = formatDurationText(finalWorkSec);
         }
@@ -513,6 +1052,14 @@ function initFocusTimer(): void {
           const totalMins = Math.floor((newTotalSec % 3600) / 60);
           reviewTotalText.textContent = `${totalHours} h ${String(totalMins).padStart(2, "0")} min`;
         }
+
+        if (s.mode === "POMODORO" && reviewStatCycles && reviewCyclesText) {
+          const count = s.pomodoroCycle?.completedCycles ?? 0;
+          reviewCyclesText.textContent = `${count} cycle${count > 1 ? "s" : ""} validé${count > 1 ? "s" : ""}`;
+          reviewStatCycles.classList.remove("hidden");
+        } else if (reviewStatCycles) {
+          reviewStatCycles.classList.add("hidden");
+        }
       }
 
       document.title = `Bilan - ${skillName} | PAWSE`;
@@ -521,9 +1068,42 @@ function initFocusTimer(): void {
     announceState(s.state, workSec);
   }
 
-  // Boucle de rafraîchissement d'interface sans dérive
+  // Boucle de rafraîchissement d'interface et d'évaluation d'état (250 ms)
   const timerInterval = window.setInterval(() => {
+    const isLeader = checkIsLeader();
+    if (isLeader) {
+      const beforeState = machine.getState();
+      if (
+        beforeState.mode === "POMODORO" &&
+        (beforeState.state === "POMO_WORK_RUNNING" ||
+          beforeState.state === "POMO_BREAK_SHORT" ||
+          beforeState.state === "POMO_BREAK_LONG")
+      ) {
+        machine.send({ type: "TICK", nowMs: Date.now() });
+        const afterState = machine.getState();
+
+        // Détection de transition vers une pause pour signal sonore
+        if (
+          beforeState.state === "POMO_WORK_RUNNING" &&
+          (afterState.state === "POMO_BREAK_SHORT" ||
+            afterState.state === "POMO_BREAK_LONG" ||
+            afterState.state === "PHASE_AWAITING_BREAK")
+        ) {
+          const soundId = `sound_${afterState.sessionId}_${afterState.pomodoroCycle?.completedCycles}_break`;
+          if (afterState.lastSoundPlayedId !== soundId && afterState.pomodoroConfig?.soundEnabled) {
+            const isLong =
+              afterState.state === "POMO_BREAK_LONG" ||
+              afterState.pomodoroCycle?.currentPhase === "LONG_BREAK";
+            playChime(isLong);
+            afterState.lastSoundPlayedId = soundId;
+            machine.setState(afterState);
+          }
+        }
+      }
+    }
+
     render();
+
     // Sauvegarde périodique toutes les 3 secondes (12 ticks de 250ms) pour préserver l'état
     tickCount += 1;
     if (tickCount % 12 === 0) {
@@ -560,9 +1140,19 @@ function initFocusTimer(): void {
 
     if (e.code === "Space" && shouldHandleSpaceShortcut(activeTag)) {
       const s = machine.getState().state;
-      if (s === "FOCUS_RUNNING" || s === "PAUSED_MANUAL") {
+      if (s === "FOCUS_RUNNING" || s === "PAUSED_MANUAL" || s === "POMO_WORK_RUNNING" || s === "POMO_WORK_PAUSED") {
         e.preventDefault();
         machine.send({ type: "PAUSE_TOGGLE" });
+        persist();
+        render();
+      } else if (s === "PHASE_AWAITING_BREAK") {
+        e.preventDefault();
+        machine.send({ type: "START_BREAK" });
+        persist();
+        render();
+      } else if (s === "PHASE_AWAITING_WORK") {
+        e.preventDefault();
+        machine.send({ type: "START_NEXT_CYCLE" });
         persist();
         render();
       }
@@ -583,7 +1173,12 @@ function initFocusTimer(): void {
 
   // Boutons Focus
   btnPauseToggle?.addEventListener("click", () => {
-    machine.send({ type: "PAUSE_TOGGLE" });
+    const s = machine.getState().state;
+    if (s === "PHASE_AWAITING_BREAK") {
+      machine.send({ type: "START_BREAK" });
+    } else {
+      machine.send({ type: "PAUSE_TOGGLE" });
+    }
     persist();
     render();
   });
@@ -595,7 +1190,12 @@ function initFocusTimer(): void {
   });
 
   btnTakeBreak?.addEventListener("click", () => {
-    machine.send({ type: "TAKE_BREAK" });
+    const s = machine.getState().state;
+    if (s === "PHASE_AWAITING_BREAK") {
+      machine.send({ type: "START_BREAK" });
+    } else {
+      machine.send({ type: "TAKE_BREAK" });
+    }
     persist();
     render();
   });
@@ -608,13 +1208,93 @@ function initFocusTimer(): void {
 
   // Boutons Break
   btnResumeWork?.addEventListener("click", () => {
-    machine.send({ type: "RESUME_WORK" });
+    const s = machine.getState().state;
+    if (s === "PHASE_AWAITING_WORK") {
+      machine.send({ type: "START_NEXT_CYCLE" });
+    } else {
+      machine.send({ type: "RESUME_WORK" });
+    }
     persist();
     render();
   });
 
   btnFinishDay?.addEventListener("click", () => {
     machine.send({ type: "FINISH_DAY" });
+    persist();
+    render();
+  });
+
+  // Bascule du panneau de configuration Pomodoro
+  btnToggleMode?.addEventListener("click", () => {
+    pomodoroConfigPanel?.classList.toggle("hidden");
+  });
+
+  function updatePresetSelection(preset: PomodoroPreset): void {
+    selectedPreset = preset;
+    const allPresets = [btnPresetClassic, btnPresetIntensive, btnPresetDeep, btnPresetCustom];
+    allPresets.forEach((b) => b?.classList.remove("is-active"));
+
+    if (preset === "CLASSIC") btnPresetClassic?.classList.add("is-active");
+    if (preset === "INTENSIVE") btnPresetIntensive?.classList.add("is-active");
+    if (preset === "DEEP") btnPresetDeep?.classList.add("is-active");
+    if (preset === "CUSTOM") btnPresetCustom?.classList.add("is-active");
+
+    if (preset === "CUSTOM") {
+      customDurationsRow?.classList.remove("hidden");
+    } else {
+      customDurationsRow?.classList.add("hidden");
+    }
+  }
+
+  btnPresetClassic?.addEventListener("click", () => updatePresetSelection("CLASSIC"));
+  btnPresetIntensive?.addEventListener("click", () => updatePresetSelection("INTENSIVE"));
+  btnPresetDeep?.addEventListener("click", () => updatePresetSelection("DEEP"));
+  btnPresetCustom?.addEventListener("click", () => updatePresetSelection("CUSTOM"));
+
+  btnStartPomodoroLaunch?.addEventListener("click", () => {
+    let workSec = POMODORO_PRESETS.CLASSIC.work;
+    let shortSec = POMODORO_PRESETS.CLASSIC.shortBreak;
+    let longSec = POMODORO_PRESETS.CLASSIC.longBreak;
+
+    if (selectedPreset === "CUSTOM") {
+      const customWorkMins = Math.max(1, Number(inputCustomWork?.value) || 25);
+      const customShortMins = Math.max(1, Number(inputCustomShort?.value) || 5);
+      const customLongMins = Math.max(1, Number(inputCustomLong?.value) || 15);
+      workSec = customWorkMins * 60;
+      shortSec = customShortMins * 60;
+      longSec = customLongMins * 60;
+    } else {
+      const p = POMODORO_PRESETS[selectedPreset];
+      workSec = p.work;
+      shortSec = p.shortBreak;
+      longSec = p.longBreak;
+    }
+
+    const cycles = Math.max(1, Number(inputCyclesCount?.value) || 4);
+    const auto = Boolean(checkboxAutoTransition?.checked);
+    const sound = checkboxSound ? checkboxSound.checked : true;
+
+    machine.send({
+      type: "START_POMODORO",
+      config: {
+        preset: selectedPreset,
+        workDurationSeconds: workSec,
+        shortBreakDurationSeconds: shortSec,
+        longBreakDurationSeconds: longSec,
+        cyclesBeforeLongBreak: cycles,
+        autoTransitions: auto,
+        soundEnabled: sound,
+      },
+    });
+
+    pomodoroConfigPanel?.classList.add("hidden");
+    persist();
+    render();
+  });
+
+  btnSwitchToClassic?.addEventListener("click", () => {
+    machine.send({ type: "START_CLASSIC" });
+    pomodoroConfigPanel?.classList.add("hidden");
     persist();
     render();
   });

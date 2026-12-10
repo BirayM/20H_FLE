@@ -86,15 +86,71 @@ export function renderFocusView(state: FocusViewState): string {
             <h1 class="focus-skill-title">${escapeHtml(skill.name)}</h1>
           </div>
           <div class="focus-topbar-controls">
+            <button type="button" class="btn btn-secondary btn-compact focus-mode-btn" id="btn-toggle-mode" aria-label="Configurer le mode de concentration">
+              Mode : Libre
+            </button>
             <div class="focus-status" id="focus-status-badge">
               <span class="status-dot"></span>
               <span class="status-label" id="focus-status-text">En cours</span>
+              <span class="focus-cycle-tag hidden" id="focus-cycle-tag">Cycle 1 / 4</span>
             </div>
             <button type="button" class="btn btn-secondary focus-deep-btn" id="btn-toggle-deep" aria-label="Basculer en mode Deep Focus">
               Deep Focus
             </button>
           </div>
         </header>
+
+        <!-- Panneau de configuration Pomodoro (dépliable) -->
+        <aside class="pomodoro-config-panel hidden" id="pomodoro-config-panel" aria-label="Configuration Pomodoro">
+          <div class="pomodoro-config-inner">
+            <div class="config-header">
+              <span class="config-legend">Pomodoro · 20H-FLE</span>
+              <h2 class="config-title">Rythme de travail</h2>
+            </div>
+
+            <div class="preset-buttons" role="group" aria-label="Présélections de durées">
+              <button type="button" class="btn btn-secondary btn-compact is-active" data-preset="CLASSIC" id="preset-btn-classic">Classique (25/5)</button>
+              <button type="button" class="btn btn-secondary btn-compact" data-preset="INTENSIVE" id="preset-btn-intensive">Intensif (50/10)</button>
+              <button type="button" class="btn btn-secondary btn-compact" data-preset="DEEP" id="preset-btn-deep">Approfondi (90/15)</button>
+              <button type="button" class="btn btn-secondary btn-compact" data-preset="CUSTOM" id="preset-btn-custom">Personnalisé</button>
+            </div>
+
+            <div class="custom-durations hidden" id="custom-durations-row">
+              <div class="custom-field">
+                <label for="input-custom-work">Travail (min)</label>
+                <input type="number" id="input-custom-work" min="1" max="180" value="25">
+              </div>
+              <div class="custom-field">
+                <label for="input-custom-short">Pause courte (min)</label>
+                <input type="number" id="input-custom-short" min="1" max="60" value="5">
+              </div>
+              <div class="custom-field">
+                <label for="input-custom-long">Pause longue (min)</label>
+                <input type="number" id="input-custom-long" min="1" max="90" value="15">
+              </div>
+            </div>
+
+            <div class="pomodoro-options-group">
+              <div class="cycles-field">
+                <label for="input-cycles-count">Cycles avant pause longue</label>
+                <input type="number" id="input-cycles-count" min="1" max="12" value="4">
+              </div>
+              <label class="toggle-checkbox">
+                <input type="checkbox" id="checkbox-auto-transition">
+                <span>Transitions automatiques</span>
+              </label>
+              <label class="toggle-checkbox">
+                <input type="checkbox" id="checkbox-sound" checked>
+                <span>Signal sonore au début des pauses</span>
+              </label>
+            </div>
+
+            <div class="config-actions">
+              <button type="button" class="btn btn-primary btn-compact" id="btn-start-pomodoro-launch">Activer Pomodoro</button>
+              <button type="button" class="btn btn-secondary btn-compact" id="btn-switch-to-classic">Repasser en mode Libre</button>
+            </div>
+          </div>
+        </aside>
 
         <!-- Zone Centrale : Chronomètre monumental calibré en JetBrains Mono Light -->
         <div class="focus-center">
@@ -169,6 +225,11 @@ export function renderFocusView(state: FocusViewState): string {
               <input type="hidden" name="_csrf" value="${escapeHtml(csrfToken)}">
               <input type="hidden" name="client_session_id" id="input-client-session-id" value="">
               <input type="hidden" name="duration_seconds" id="input-duration-seconds" value="">
+              <input type="hidden" name="session_mode" id="input-session-mode" value="CLASSIC">
+              <input type="hidden" name="pomodoro_format" id="input-pomodoro-format" value="">
+              <input type="hidden" name="completed_cycles" id="input-completed-cycles" value="0">
+              <input type="hidden" name="target_cycles" id="input-target-cycles" value="4">
+              <input type="hidden" name="break_duration_seconds" id="input-break-duration-seconds" value="0">
 
               <div class="review-stats">
                 <div class="stat-item">
@@ -178,6 +239,10 @@ export function renderFocusView(state: FocusViewState): string {
                 <div class="stat-item">
                   <span class="stat-label">Nouveau cumul</span>
                   <strong class="stat-value" id="review-total-text">--</strong>
+                </div>
+                <div class="stat-item hidden" id="review-stat-cycles">
+                  <span class="stat-label">Cycles complétés</span>
+                  <strong class="stat-value" id="review-cycles-text">--</strong>
                 </div>
               </div>
 

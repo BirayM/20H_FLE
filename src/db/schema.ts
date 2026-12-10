@@ -47,6 +47,11 @@ export function initSchema(db: Database.Database): void {
       duration_minutes INTEGER NOT NULL,
       duration_seconds INTEGER,
       client_session_id TEXT,
+      session_mode TEXT NOT NULL DEFAULT 'CLASSIC',
+      pomodoro_format TEXT,
+      completed_cycles INTEGER NOT NULL DEFAULT 0,
+      target_cycles INTEGER,
+      break_duration_seconds INTEGER NOT NULL DEFAULT 0,
       session_date TEXT NOT NULL,
       notes TEXT,
       created_at TEXT NOT NULL,
@@ -75,6 +80,21 @@ export function initSchema(db: Database.Database): void {
   }
   if (!existingCols.has("client_session_id")) {
     db.exec("ALTER TABLE practice_sessions ADD COLUMN client_session_id TEXT;");
+  }
+  if (!existingCols.has("session_mode")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN session_mode TEXT NOT NULL DEFAULT 'CLASSIC';");
+  }
+  if (!existingCols.has("pomodoro_format")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN pomodoro_format TEXT;");
+  }
+  if (!existingCols.has("completed_cycles")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN completed_cycles INTEGER NOT NULL DEFAULT 0;");
+  }
+  if (!existingCols.has("target_cycles")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN target_cycles INTEGER;");
+  }
+  if (!existingCols.has("break_duration_seconds")) {
+    db.exec("ALTER TABLE practice_sessions ADD COLUMN break_duration_seconds INTEGER NOT NULL DEFAULT 0;");
   }
 
   // Rétrocompatibilité : conversion des séances historiques en secondes
