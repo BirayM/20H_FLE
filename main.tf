@@ -132,8 +132,9 @@ resource "google_storage_bucket_iam_member" "storage_admin" {
 
 # 6. Service Cloud Run v2 (max_instances = 1 + montage volume GCS)
 resource "google_cloud_run_v2_service" "app" {
-  name     = var.cloud_run_service_name
-  location = var.region
+  name                = var.cloud_run_service_name
+  location            = var.region
+  deletion_protection = false
 
   template {
     service_account = google_service_account.cloud_run_sa.email
