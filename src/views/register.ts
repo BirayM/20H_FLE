@@ -27,7 +27,7 @@ export function renderRegisterPage(state: RegisterFormState): string {
       <div class="editorial-intro">
         <span class="page-eyebrow">20H-FLE</span>
         <h1>Inscription</h1>
-        <p class="page-lead">Créez votre compte apprenant pour suivre vos 20 heures de pratique du français.</p>
+        <p class="page-lead">Créez votre compte apprenant pour suivre vos 20 heures de pratique délibérée.</p>
       </div>
 
       <div class="editorial-body">

@@ -87,7 +87,7 @@ export function renderLayout(options: LayoutOptions): string {
 
     <footer class="site-footer">
       <div class="footer-inner">
-        <p class="footer-note">20H-FLE &mdash; Pratique autonome du français.</p>
+        <p class="footer-note">20H-FLE &mdash; Pratique autonome et délibérée.</p>
         <p class="footer-signature">Le progrès se construit.</p>
       </div>
     </footer>

@@ -260,7 +260,7 @@ export function renderSkillDetailPage(state: SkillDetailState): string {
               name="notes"
               rows="3"
               maxlength="1000"
-              placeholder="Exercices effectués, points de grammaire abordés, difficultés rencontrées..."
+              placeholder="Détails du travail effectué, points travaillés, difficultés surmontées..."
               ${notesError ? 'aria-describedby="notes-error" aria-invalid="true"' : ""}
             >${notesVal}</textarea>
             <small>Jusqu'à 1000 caractères.</small>

@@ -47,7 +47,7 @@ export function renderSkillFormPage(state: SkillFormState): string {
         <p class="page-lead">${
           isEdit
             ? "Modifiez l'intitulé et la description de votre compétence d'apprentissage."
-            : "Définissez une compétence ciblée en français pour démarrer votre cycle de 20 heures."
+            : "Définissez une compétence ciblée pour démarrer votre cycle de 20 heures de pratique délibérée."
         }</p>
       </div>
 
@@ -64,7 +64,7 @@ export function renderSkillFormPage(state: SkillFormState): string {
               value="${nameValue}"
               required
               maxlength="120"
-              placeholder="Ex : Expression orale B1, Compréhension de la radio"
+              placeholder="Ex : Revers au tennis, Prélude de Bach au piano, TypeScript"
               ${nameError ? 'aria-describedby="name-error" aria-invalid="true"' : ""}
             >
             <small>1 à 120 caractères. Soyez précis et focalisé.</small>

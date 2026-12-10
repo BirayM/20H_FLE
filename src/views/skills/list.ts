@@ -114,7 +114,7 @@ export function renderSkillListPage(state: SkillListState): string {
       <div class="page-header-copy">
         ${hasSkills ? `<span class="page-eyebrow">${countLabel}</span>` : `<span class="page-eyebrow">Pratique délibérée</span>`}
         <h1>Mes Compétences</h1>
-        <p class="page-lead">Suivez vos 20 heures d'apprentissage focalisé du français pour chaque compétence.</p>
+        <p class="page-lead">Suivez vos 20 heures d'apprentissage focalisé pour chaque compétence.</p>
       </div>
       ${
         hasSkills

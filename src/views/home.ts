@@ -17,7 +17,7 @@ export const defaultHomeModel: HomeViewModel = {
   lang: "fr",
   title: "20H-FLE",
   heading: "20H-FLE",
-  description: "Un espace calme pour pratiquer le français de façon régulière, intentionnelle et mesurable.",
+  description: "Un espace calme pour développer toute compétence de façon régulière, intentionnelle et mesurable.",
   currentUser: null,
 };
 
@@ -33,14 +33,14 @@ export function renderHomePage(model: HomeViewModel = defaultHomeModel): string 
   const heading = model.heading ?? "20H-FLE";
   const description =
     model.description ??
-    "Un espace calme pour pratiquer le français de façon régulière, intentionnelle et mesurable.";
+    "Un espace calme pour développer toute compétence de façon régulière, intentionnelle et mesurable.";
 
   const visualCardHtml = `
     <div class="home-visual-card" aria-hidden="true">
       <div class="visual-card-inner">
         <span class="visual-card-tag">Objectif d'autonomie</span>
         <div class="visual-card-hero-metric">20:00</div>
-        <p class="visual-card-caption">20 heures de pratique délibérée pour acquérir une compétence fondamentale en français.</p>
+        <p class="visual-card-caption">20 heures de pratique délibérée pour acquérir les bases solides de n'importe quelle compétence.</p>
       </div>
     </div>
   `;

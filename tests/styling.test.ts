@@ -111,7 +111,7 @@ describe("Phase 2 - Fondations du Système de Design", () => {
       expect(res.text).toMatch(/href="\/inscription"[^>]*class="nav-link">S(&#039;|')inscrire<\/a>/);
       expect(res.text).toContain('href="/connexion" class="nav-link">Se connecter</a>');
       expect(res.text).toContain('<footer class="site-footer">');
-      expect(res.text).toContain("20H-FLE &mdash; Pratique autonome du français.");
+      expect(res.text).toContain("20H-FLE &mdash; Pratique autonome et délibérée.");
     });
 
     it("affiche le mot-symbole, les liens connectés et le formulaire de déconnexion sécurisé en mode authentifié", async () => {
