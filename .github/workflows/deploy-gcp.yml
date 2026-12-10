@@ -1,0 +1,89 @@
+name: Déploiement GCP Cloud Run
+
+on:
+  push:
+    branches:
+      - deployGCP
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'be-agent-705f' }}
+  REGION: ${{ vars.GCP_REGION || 'europe-west1' }}
+  REPOSITORY: ${{ vars.GCP_REPOSITORY || 'fle-20h-registry' }}
+  SERVICE_NAME: ${{ vars.GCP_SERVICE_NAME || 'fle-20h-app' }}
+  WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+  SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+jobs:
+  deploy:
+    name: Build & Déploiement sur Cloud Run
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer les sources
+        uses: actions/checkout@v4
+
+      - name: Valider la présence des variables d'authentification
+        run: |
+          if [ -z "$WORKLOAD_IDENTITY_PROVIDER" ] || [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::error::Les variables GCP_WORKLOAD_IDENTITY_PROVIDER et GCP_SERVICE_ACCOUNT doivent être configurées dans les variables du dépôt GitHub (Settings -> Secrets and variables -> Actions -> Variables)."
+            echo "Valeurs obtenues via 'terraform output' :"
+            echo "- workload_identity_provider_name"
+            echo "- github_actions_sa_email"
+            exit 1
+          fi
+
+      - name: Authentification GCP via Workload Identity (OIDC sans clé JSON)
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          token_format: access_token
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+
+      - name: Connexion au registre Docker Artifact Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGION }}-docker.pkg.dev
+          username: oauth2accesstoken
+          password: ${{ steps.auth.outputs.access_token }}
+
+      - name: Définir le tag de l'image Docker
+        id: image_meta
+        run: |
+          IMAGE_URI="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPOSITORY }}/app"
+          IMAGE_TAG="${IMAGE_URI}:${{ github.sha }}"
+          IMAGE_LATEST="${IMAGE_URI}:latest"
+          echo "tag=${IMAGE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "latest=${IMAGE_LATEST}" >> "$GITHUB_OUTPUT"
+
+      - name: Construire l'image Docker
+        run: |
+          docker build \
+            -t "${{ steps.image_meta.outputs.tag }}" \
+            -t "${{ steps.image_meta.outputs.latest }}" \
+            .
+
+      - name: Pousser l'image vers Artifact Registry
+        run: |
+          docker push "${{ steps.image_meta.outputs.tag }}"
+          docker push "${{ steps.image_meta.outputs.latest }}"
+
+      - name: Déployer la révision sur Google Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE_NAME }}
+          region: ${{ env.REGION }}
+          image: ${{ steps.image_meta.outputs.tag }}
+
+      - name: Résumé du déploiement
+        run: |
+          echo "### Déploiement réussi sur Cloud Run 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "- **Service :** ${{ env.SERVICE_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Région :** ${{ env.REGION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image :** \`${{ steps.image_meta.outputs.tag }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **URL publique :** ${{ steps.deploy.outputs.url }}" >> $GITHUB_STEP_SUMMARY
