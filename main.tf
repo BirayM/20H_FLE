@@ -32,6 +32,11 @@ resource "google_project_service" "services" {
 }
 
 # 2. Registre Docker Artifact Registry
+moved {
+  from = google_artifact_registry_repository.registry-20H
+  to   = google_artifact_registry_repository.registry_20h
+}
+
 resource "google_artifact_registry_repository" "registry_20h" {
   location      = var.region
   repository_id = var.repository_id

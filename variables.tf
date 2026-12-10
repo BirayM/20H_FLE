@@ -1,7 +1,7 @@
 variable "project_id" {
   description = "Identifiant du projet Google Cloud Platform"
   type        = string
-  default     = "be-agent-705f"
+  default     = "be-ai-agent-705f"
 }
 
 variable "region" {

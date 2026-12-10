@@ -10,7 +10,7 @@ permissions:
   id-token: write
 
 env:
-  PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'be-agent-705f' }}
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'be-ai-agent-705f' }}
   REGION: ${{ vars.GCP_REGION || 'europe-west1' }}
   REPOSITORY: ${{ vars.GCP_REPOSITORY || 'fle-20h-registry' }}
   SERVICE_NAME: ${{ vars.GCP_SERVICE_NAME || 'fle-20h-app' }}
