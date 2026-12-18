@@ -10,6 +10,7 @@ export interface RegisterFormState {
     readonly password?: string;
   };
   readonly csrfToken: string;
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -91,5 +92,6 @@ export function renderRegisterPage(state: RegisterFormState): string {
     title: "Inscription",
     content,
     csrfToken: state.csrfToken,
+    theme: state.theme,
   });
 }

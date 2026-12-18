@@ -27,10 +27,18 @@ import {
   calculateProgressDetailed,
 } from "./services/skills.js";
 import { sumPracticeSecondsBySkillId } from "./models/practice-session.js";
-import { sessionMiddleware, setSessionCookie, clearSessionCookie } from "./middlewares/session.js";
+import { sessionMiddleware, setSessionCookie, clearSessionCookie, parseCookies } from "./middlewares/session.js";
 import { csrfMiddleware } from "./middlewares/csrf.js";
 import { authGuard } from "./middlewares/auth-guard.js";
 import { loginUser, logoutUser, registerUser } from "./services/auth.js";
+
+declare global {
+  namespace Express {
+    interface Request {
+      theme?: "light" | "dark";
+    }
+  }
+}
 
 export interface HealthResponse {
   readonly status: "ok";
@@ -104,6 +112,40 @@ export function createApp(): Express {
   // Middleware de session persistante adossé à SQLite
   app.use(sessionMiddleware);
 
+  // Extraction de la préférence de thème depuis le cookie
+  app.use((req: Request, _res: Response, next) => {
+    const cookies = parseCookies(req.headers.cookie);
+    if (cookies["theme"] === "dark" || cookies["theme"] === "light") {
+      req.theme = cookies["theme"];
+    }
+    next();
+  });
+
+  // Bascule du thème (Mode Sombre / Mode Clair)
+  const handleThemeToggle = (req: Request, res: Response) => {
+    const rawTheme = req.body?.theme || req.query?.theme;
+    const currentTheme = parseCookies(req.headers.cookie)["theme"];
+    const nextTheme = rawTheme === "dark" || rawTheme === "light"
+      ? rawTheme
+      : currentTheme === "dark" ? "light" : "dark";
+
+    res.setHeader(
+      "Set-Cookie",
+      `theme=${nextTheme}; Path=/; Max-Age=31536000; SameSite=Lax`
+    );
+
+    const returnTo = sanitizeReturnTo(
+      (typeof req.body?.returnTo === "string" ? req.body.returnTo : null) ||
+      (typeof req.query?.returnTo === "string" ? req.query.returnTo : null) ||
+      req.headers.referer ||
+      "/"
+    );
+    res.redirect(303, returnTo);
+  };
+
+  app.post("/theme", handleThemeToggle);
+  app.get("/theme", handleThemeToggle);
+
   // Garde d'authentification pour toutes les routes /competences (FR-002, contracts/http-api.md)
   app.use("/competences", authGuard);
 
@@ -117,6 +159,7 @@ export function createApp(): Express {
       renderHomePage({
         currentUser: req.currentUser ? { email: req.currentUser.email } : null,
         csrfToken: req.userSession?.csrfToken,
+        theme: req.theme,
       })
     );
   });
@@ -127,6 +170,7 @@ export function createApp(): Express {
     res.status(200).send(
       renderRegisterPage({
         csrfToken: req.userSession?.csrfToken ?? "",
+        theme: req.theme,
       })
     );
   });
@@ -149,6 +193,7 @@ export function createApp(): Express {
           values: { email },
           errors: result.errors,
           csrfToken: req.userSession?.csrfToken ?? "",
+          theme: req.theme,
         })
       );
       return;
@@ -171,6 +216,7 @@ export function createApp(): Express {
       renderLoginPage({
         values: { returnTo },
         csrfToken: req.userSession?.csrfToken ?? "",
+        theme: req.theme,
       })
     );
   });
@@ -194,6 +240,7 @@ export function createApp(): Express {
           values: { email, returnTo },
           error: result.error,
           csrfToken: req.userSession?.csrfToken ?? "",
+          theme: req.theme,
         })
       );
       return;
@@ -231,6 +278,7 @@ export function createApp(): Express {
           createdAt: user.createdAt,
         },
         csrfToken: req.userSession?.csrfToken ?? "",
+        theme: req.theme,
       })
     );
   });
@@ -248,6 +296,7 @@ export function createApp(): Express {
         skills,
         currentUser: { email: req.currentUser!.email },
         csrfToken: req.userSession?.csrfToken,
+        theme: req.theme,
       })
     );
   });
@@ -323,6 +372,7 @@ export function createApp(): Express {
         sessions: data.sessions,
         currentUser: { email: req.currentUser!.email },
         csrfToken: req.userSession?.csrfToken ?? "",
+        theme: req.theme,
       })
     );
   });

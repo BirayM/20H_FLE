@@ -49,6 +49,7 @@ export interface SkillDetailState {
   };
   readonly csrfToken: string;
   readonly currentUser?: { readonly email: string } | null;
+  readonly theme?: "light" | "dark";
 }
 
 let cachedMascotSvg: string | null = null;
@@ -284,5 +285,6 @@ export function renderSkillDetailPage(state: SkillDetailState): string {
     content,
     currentUser: state.currentUser,
     csrfToken: state.csrfToken,
+    theme: state.theme,
   });
 }

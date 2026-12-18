@@ -634,4 +634,51 @@ describe("Phase 2 - Fondations du Système de Design", () => {
       expect(registerRes.text).not.toContain('<span class="page-eyebrow">PAWSE</span>');
     });
   });
+
+  describe("Phase 10 - Mode Sombre Éditorial (« Papier d'encre »)", () => {
+    it("tokens.css définit les règles @media (prefers-color-scheme: dark) et :root[data-theme='dark']", async () => {
+      const res = await request(app).get("/tokens.css");
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain("@media (prefers-color-scheme: dark)");
+      expect(res.text).toContain(':root[data-theme="dark"]');
+      expect(res.text).toContain("--fond: #1C1C16;");
+      expect(res.text).toContain("--texte: #ECE6D8;");
+    });
+
+    it("renderLayout applique dynamiquement l'attribut data-theme sur la balise html", () => {
+      const defaultHtml = renderLayout({ title: "Page Test", content: "<p>Texte</p>" });
+      expect(defaultHtml).not.toContain("data-theme");
+
+      const darkHtml = renderLayout({ title: "Page Test", content: "<p>Texte</p>", theme: "dark" });
+      expect(darkHtml).toContain('<html lang="fr" data-theme="dark">');
+
+      const lightHtml = renderLayout({ title: "Page Test", content: "<p>Texte</p>", theme: "light" });
+      expect(lightHtml).toContain('<html lang="fr" data-theme="light">');
+    });
+
+    it("POST /theme bascule et positionne le cookie theme en 303 avec redirection", async () => {
+      const res = await request(app)
+        .post("/theme")
+        .type("form")
+        .send({ theme: "dark", returnTo: "/compte" });
+
+      expect(res.status).toBe(303);
+      expect(res.headers.location).toBe("/compte");
+      const cookieHeader = res.headers["set-cookie"]?.[0] || "";
+      expect(cookieHeader).toContain("theme=dark");
+      expect(cookieHeader).toContain("Path=/");
+    });
+
+    it("GET / injecte l'attribut data-theme='dark' lorsque le cookie theme=dark est transmis", async () => {
+      const res = await request(app)
+        .get("/")
+        .set("Cookie", ["theme=dark"]);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('<html lang="fr" data-theme="dark">');
+      expect(res.text).toContain("theme-toggle-form");
+      expect(res.text).toContain("Clair"); // Bouton invitant à repasser en clair
+    });
+  });
 });

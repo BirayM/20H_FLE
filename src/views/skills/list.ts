@@ -18,6 +18,7 @@ export interface SkillListState {
   readonly skills: readonly SkillListItem[];
   readonly currentUser?: { readonly email: string } | null;
   readonly csrfToken?: string;
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -130,5 +131,6 @@ export function renderSkillListPage(state: SkillListState): string {
     content,
     currentUser: state.currentUser,
     csrfToken: state.csrfToken,
+    theme: state.theme,
   });
 }

@@ -8,6 +8,7 @@ export interface LayoutOptions {
   readonly currentUser?: LayoutUserContext | null;
   readonly csrfToken?: string;
   readonly lang?: "fr";
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -62,9 +63,12 @@ export function renderLayout(options: LayoutOptions): string {
         </ul>`;
 
   const mainContent = wrapMain(options.content);
+  const themeAttr = options.theme ? ` data-theme="${escapeHtml(options.theme)}"` : "";
+  const nextTheme = options.theme === "dark" ? "light" : "dark";
+  const themeLabel = options.theme === "dark" ? "Clair" : "Sombre";
 
   return `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}"${themeAttr}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -77,9 +81,17 @@ export function renderLayout(options: LayoutOptions): string {
     <header class="site-header">
       <div class="header-inner">
         <a href="/" class="site-brand">20H-FLE</a>
-        <nav class="site-nav" aria-label="Navigation principale">
-          ${navItems}
-        </nav>
+        <div class="header-right">
+          <nav class="site-nav" aria-label="Navigation principale">
+            ${navItems}
+          </nav>
+          <form method="POST" action="/theme" class="theme-toggle-form">
+            <input type="hidden" name="theme" value="${nextTheme}">
+            <button type="submit" class="btn btn-secondary btn-compact theme-toggle-btn" aria-label="Basculer vers le mode ${themeLabel.toLowerCase()}">
+              ${themeLabel}
+            </button>
+          </form>
+        </div>
       </div>
     </header>
 

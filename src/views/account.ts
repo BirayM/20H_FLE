@@ -7,6 +7,7 @@ export interface AccountViewModel {
     readonly createdAt: string;
   };
   readonly csrfToken: string;
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -61,5 +62,6 @@ export function renderAccountPage(model: AccountViewModel): string {
     content,
     currentUser: { email: model.user.email },
     csrfToken: model.csrfToken,
+    theme: model.theme,
   });
 }

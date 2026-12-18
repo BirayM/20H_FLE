@@ -8,6 +8,7 @@ export interface LoginFormState {
   };
   readonly error?: string;
   readonly csrfToken: string;
+  readonly theme?: "light" | "dark";
 }
 
 /**
@@ -78,5 +79,6 @@ export function renderLoginPage(state: LoginFormState): string {
     title: "Connexion",
     content,
     csrfToken: state.csrfToken,
+    theme: state.theme,
   });
 }

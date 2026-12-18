@@ -9,6 +9,7 @@ export interface HomeViewModel {
     readonly email: string;
   } | null;
   readonly csrfToken?: string;
+  readonly theme?: "light" | "dark";
 }
 
 export type HtmlDocumentModel = HomeViewModel;
@@ -138,5 +139,6 @@ export function renderHomePage(model: HomeViewModel = defaultHomeModel): string 
     currentUser: model.currentUser,
     csrfToken: model.csrfToken,
     lang,
+    theme: model.theme,
   });
 }

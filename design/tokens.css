@@ -90,3 +90,32 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --duree-transition: 0ms; }
 }
+
+/* Mode sombre éditorial ("Papier d'encre") */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fond: #1C1C16;
+    --surface: #24241D;
+    --texte: #ECE6D8;
+    --texte-secondaire: #A8A396;
+    --trait: #3E3B33;
+    --repos: #404B38;
+    --fond-inverse: #282820;
+    --texte-inverse: #ECE6D8;
+    --bordure-forte: #ECE6D8;
+    --texte-sur-accent: #1C1C16;
+  }
+}
+
+:root[data-theme="dark"] {
+  --fond: #1C1C16;
+  --surface: #24241D;
+  --texte: #ECE6D8;
+  --texte-secondaire: #A8A396;
+  --trait: #3E3B33;
+  --repos: #404B38;
+  --fond-inverse: #282820;
+  --texte-inverse: #ECE6D8;
+  --bordure-forte: #ECE6D8;
+  --texte-sur-accent: #1C1C16;
+}
